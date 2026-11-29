@@ -142,7 +142,7 @@ function manager() {
   routing.stopping = true;
   routing.runtime = new Map([['primary', { status: 'up' }], ['backup', { status: 'up' }]]);
   routing.failover = new FailoverState(config(), 'primary');
-  routing.appliedDefaultMark = '0x201';
+  routing.recordAppliedDefault({ type: 'upstream', upstreamId: 'primary' }, '0x201');
   routing.save = async () => {};
   routing.applyNftScript = () => ({ status: 0 });
   return routing;
@@ -163,6 +163,25 @@ test('switching updates only the default chain, preserving policy sets and conne
   assert.equal(restarted.selectedId, 'backup');
 });
 
+test('the routing API reports the previous applied route while saving a failover selection', async () => {
+  const routing = manager();
+  const stateBefore = routing.snapshot();
+  let finishSave;
+  routing.save = () => new Promise(resolve => { finishSave = resolve; });
+  routing.failover.selectedId = 'backup';
+  const switching = routing.applyFailoverSelection('primary');
+  const pending = routing.snapshot();
+  assert.deepEqual(pending.effectiveDefaultRoute, stateBefore.effectiveDefaultRoute);
+  assert.equal(pending.failover.selectedUpstreamId, 'primary');
+  assert.equal(pending.failover.lastSwitchAt, null);
+  finishSave();
+  await switching;
+  const applied = routing.snapshot();
+  assert.deepEqual(applied.effectiveDefaultRoute, { type: 'upstream', upstreamId: 'backup' });
+  assert.equal(applied.failover.selectedUpstreamId, 'backup');
+  assert.ok(applied.failover.lastSwitchAt);
+});
+
 test('an nft failure restores the saved selection and retries instead of reporting a successful switch', async () => {
   const routing = manager();
   routing.applyNftScript = () => ({ status: 1 });
@@ -171,6 +190,10 @@ test('an nft failure restores the saved selection and retries instead of reporti
   assert.equal(routing.state.failoverSelectedUpstreamId, 'primary');
   assert.equal(routing.failover.selectedId, 'primary');
   assert.equal(routing.appliedDefaultMark, '0x201');
+  const snapshot = routing.snapshot();
+  assert.deepEqual(snapshot.effectiveDefaultRoute, { type: 'upstream', upstreamId: 'primary' });
+  assert.equal(snapshot.failover.selectedUpstreamId, 'primary');
+  assert.equal(snapshot.failover.lastSwitchAt, null);
 });
 
 test('manual return rejects unproven and stale candidates and accepts a recovered better priority', async () => {

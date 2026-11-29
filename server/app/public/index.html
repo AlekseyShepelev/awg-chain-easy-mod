@@ -8,15 +8,16 @@
   <link rel="icon" href="/favicon.svg?v=20261118" type="image/svg+xml">
   <link rel="alternate icon" href="/favicon.ico?v=20261118" sizes="16x16 32x32 48x48">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=20261118">
-  <link rel="stylesheet" href="/styles.css?v=2.5.7">
-  <script defer src="/app.js?v=2.5.7"></script>
+  <link rel="stylesheet" href="/styles.css?v=2.7.0">
+  <script defer src="/app.js?v=2.7.0"></script>
 </head>
 <body>
   <header class="global-header">
     <div class="header-inner">
       <div class="product"><span class="product-mark" aria-hidden="true">ACM</span><span>AWG Chain Easy <span class="product-mod">Mod</span></span></div>
       <nav id="primary-nav" class="primary-nav" aria-label="Primary navigation" hidden>
-        <button class="nav-button active" data-page="clients" type="button">Clients</button>
+        <button class="nav-button active" data-page="status" type="button" aria-current="page">Overview</button>
+        <button class="nav-button" data-page="clients" type="button">Clients</button>
         <button class="nav-button" data-page="routing" type="button">Routing</button>
         <button class="nav-button" data-page="settings" type="button">Settings</button>
         <button class="nav-button" data-page="about" type="button">About</button>
@@ -26,6 +27,7 @@
           <button type="button" data-language="ru" aria-label="Русский" aria-pressed="false"><svg viewBox="0 0 24 16" width="24" height="16" aria-hidden="true"><path fill="#fff" d="M0 0h24v16H0z"/><path fill="#0039a6" d="M0 5.33h24v10.67H0z"/><path fill="#d52b1e" d="M0 10.67h24V16H0z"/></svg><span>RU</span></button>
           <button type="button" data-language="en" aria-label="English" aria-pressed="false"><svg viewBox="0 0 24 16" width="24" height="16" aria-hidden="true"><path fill="#012169" d="M0 0h24v16H0z"/><path stroke="#fff" stroke-width="4" d="m0 0 24 16M24 0 0 16"/><path stroke="#c8102e" stroke-width="1.5" d="m0 0 24 16M24 0 0 16"/><path stroke="#fff" stroke-width="6" d="M12 0v16M0 8h24"/><path stroke="#c8102e" stroke-width="3" d="M12 0v16M0 8h24"/></svg><span>EN</span></button>
         </div>
+        <button id="mobile-nav-toggle" class="button secondary compact" type="button" aria-controls="primary-nav" aria-expanded="false" aria-label="Menu" hidden>☰</button>
         <button id="logout-button" class="button secondary compact" type="button" hidden>Sign out</button>
       </div>
     </div>
@@ -44,7 +46,52 @@
     </section>
 
     <section id="app-view" hidden>
-      <div id="clients-page">
+      <section id="status-page">
+        <div class="page-heading">
+          <div><h1>Overview</h1><p id="overview-updated">—</p></div>
+          <button id="overview-refresh" class="button secondary" type="button">Refresh</button>
+        </div>
+        <p id="overview-stale" class="overview-notice warning" role="status" hidden></p>
+        <div class="overview-grid">
+          <section class="create-panel overview-vpn">
+            <h2>Incoming VPN</h2>
+            <span id="overview-vpn-status">—</span>
+            <div id="endpoint-inline" class="overview-endpoint-inline mono"></div>
+            <details class="overview-endpoints">
+              <summary>Connection endpoints</summary>
+              <div id="endpoint-value" class="fact-value mono">—</div>
+            </details>
+          </section>
+          <section class="create-panel overview-route">
+            <div class="section-heading"><h2>Current route</h2><button class="button secondary compact" data-overview-page="routing">Routing</button></div>
+            <p id="overview-route-alert" class="overview-notice" hidden></p>
+            <dl id="overview-route-facts" class="overview-facts"></dl>
+          </section>
+          <section class="create-panel overview-tunnels">
+            <div class="section-heading"><h2>Upstream tunnels</h2><button class="button secondary compact" data-overview-page="routing" data-overview-target="upstream-rows">Routing</button></div>
+            <p id="overview-tunnels-empty" hidden>No upstream tunnels</p>
+            <table class="overview-tunnel-table" aria-label="Upstream tunnels">
+              <thead><tr><th>Server</th><th>Availability</th><th>Connection</th><th>Ping</th></tr></thead>
+              <tbody id="overview-tunnel-rows"></tbody>
+            </table>
+          </section>
+          <section class="create-panel overview-clients">
+            <div class="section-heading"><h2>Clients</h2><button class="button secondary compact" data-overview-page="clients">Clients</button></div>
+            <dl id="overview-client-facts" class="overview-facts"></dl>
+            <dl id="overview-protocols" class="overview-protocols overview-counters"></dl>
+          </section>
+          <section class="create-panel overview-rules">
+            <div class="section-heading"><h2>Routing policies</h2><button class="button secondary compact" data-overview-page="routing">Routing</button></div>
+            <dl id="overview-rules-facts" class="overview-facts"></dl>
+          </section>
+          <section class="create-panel overview-dns">
+            <div class="section-heading"><h2>DNS proxy</h2><button class="button secondary compact" data-overview-page="settings">Settings</button></div>
+            <div id="overview-dns-status"></div>
+            <p id="overview-dns" class="overview-protocols secondary-value mono"></p>
+          </section>
+        </div>
+      </section>
+      <div id="clients-page" hidden>
       <div class="page-heading">
         <div>
           <h1>Clients</h1>
@@ -52,17 +99,6 @@
         </div>
         <button id="new-client-button" class="button primary" type="button">New client</button>
       </div>
-
-      <section class="status-strip" aria-label="Server status">
-        <div class="status-fact">
-          <span class="fact-label">Tunnel</span>
-          <span id="tunnel-status" class="status-badge running"><span class="status-dot"></span>Running</span>
-          <span class="fact-detail">AmneziaWG server <span id="amneziawg-version" class="mono">—</span></span>
-        </div>
-        <div class="status-fact"><span class="fact-label">Endpoint</span><span id="endpoint-value" class="fact-value mono">—</span></div>
-        <div class="status-fact"><span class="fact-label">Clients</span><span id="client-count" class="fact-value numeric">0</span></div>
-        <div class="status-fact"><span class="fact-label">Connected</span><span id="connected-count" class="fact-value numeric">0</span></div>
-      </section>
 
       <p id="page-message" class="page-message" role="status" hidden></p>
 
@@ -95,26 +131,38 @@
           </div>
         </div>
 
-        <section class="status-strip" aria-label="Routing status">
-          <div class="status-fact"><span class="fact-label">DNS policy</span><span id="dns-status" class="status-badge running"><span class="status-dot"></span>Running</span></div>
-          <div class="status-fact"><span class="fact-label">Resolver</span><span id="dns-upstream" class="fact-value mono">—</span></div>
-          <div class="status-fact"><span class="fact-label">Upstreams</span><span id="upstream-count" class="fact-value numeric">0</span></div>
-          <div class="status-fact"><span class="fact-label">Policies</span><span id="policy-count" class="fact-value numeric">0</span></div>
-        </section>
-
-        <section class="create-panel" aria-labelledby="default-route-title">
-          <div class="section-heading">
-            <div><h2 id="default-route-title">Operating mode</h2><p>Determines where traffic from clients in Automatic mode goes when no routing rule matches.</p><p><strong>Fixed route</strong> — <span>Traffic uses only the selected direction. If the selected tunnel is unavailable, traffic is blocked.</span></p><p><strong>Automatic failover</strong> — <span>If the preferred tunnel fails its checks, the system switches to the next available tunnel by priority. If none are available, traffic is blocked.</span></p></div>
+        <section class="create-panel route-mode-panel" aria-labelledby="default-route-title">
+          <div class="section-heading route-mode-heading">
+            <div>
+              <h2 id="default-route-title">Operating mode</h2>
+              <p>Default route for clients in Automatic mode when no rule matches.</p>
+            </div>
+            <div class="segmented-switch" role="group" aria-label="Route mode">
+              <button type="button" id="mode-fixed" class="button secondary">Fixed route</button>
+              <button type="button" id="mode-automatic" class="button secondary">Automatic failover</button>
+            </div>
           </div>
-          <form id="default-route-form" class="stack-form">
-<div class="segmented-switch" role="group" aria-label="Route mode"><button type="button" id="mode-fixed" class="button secondary">Fixed route</button><button type="button" id="mode-automatic" class="button secondary">Automatic failover</button></div>
-
-<div id="route-automatic" hidden><p id="route-preferred"></p><p id="route-in-use" hidden></p><p id="route-return"></p><p id="route-duplicate" class="form-error" hidden>Some tunnels have the same saved priority. Assign different priorities to remove the tie.</p><button id="open-failover" type="button" class="button secondary">Failover parameters</button></div>
-<div id="route-fixed">
-  <div class="route-direction"><div class="field"><label for="default-route">Destination</label><select id="default-route" required></select><p id="route-draft" hidden>Changes are not applied.</p></div>
-  <button id="save-fixed-route" class="button primary" type="submit">Save default</button></div>
-
-</div>
+          <form id="default-route-form" class="route-mode-form">
+            <div id="route-automatic" class="route-mode-content" hidden>
+              <div class="route-mode-body-row">
+                <div class="route-mode-facts"><p id="route-preferred"></p><p id="route-return"></p></div>
+                <button id="open-failover" type="button" class="button secondary">Failover parameters</button>
+              </div>
+              <p class="secondary-value route-mode-hint">On failure, the panel selects an available tunnel by priority. Traffic is blocked if none is available.</p>
+              <p id="route-in-use" hidden></p>
+              <p id="route-duplicate" class="form-error" hidden>Some tunnels have the same saved priority. Assign different priorities to remove the tie.</p>
+            </div>
+            <div id="route-fixed" class="route-mode-content">
+              <div class="route-mode-body-row">
+                <div class="route-direction">
+                  <label for="default-route">Destination</label>
+                  <select id="default-route" required></select>
+                </div>
+                <button id="save-fixed-route" class="button secondary" type="submit">Save default</button>
+              </div>
+              <p class="secondary-value route-mode-hint">Traffic uses only the selected direction. If the selected tunnel is unavailable, traffic is blocked.</p>
+              <p id="route-draft" hidden>Changes are not applied.</p>
+            </div>
           </form>
           <p id="default-route-error" class="form-error" role="alert"></p>
         </section>
@@ -141,7 +189,7 @@
 
 
         <section class="resource-section" aria-labelledby="policies-title">
-          <div class="section-heading"><div><h2 id="policies-title">Routing policies</h2><p>Domain results are added with DNS TTL-based expiration.</p><p id="policies-global-status" role="status"></p></div><div class="routing-header-actions"><button id="new-policy-button" class="button primary compact" type="button">New policy</button><div class="segmented-switch policy-mode-buttons" role="group" aria-label="Routing policies"><button id="policies-enable" class="button primary compact" type="button" aria-pressed="true">Enable</button><button id="policies-disable" class="button secondary compact" type="button" aria-pressed="false">Disable</button></div></div></div><p class="policy-switch-hint">Switching policies may interrupt automatic-mode client connections. Individual rule settings are preserved.</p>
+          <div class="section-heading"><div><h2 id="policies-title">Routing policies</h2><p>Website rules apply on a new DNS lookup. If a site still uses its old route after a rule change, reconnect the VPN on your device.</p></div><div class="routing-header-actions"><p id="policies-summary"></p><button id="new-policy-button" class="button primary compact" type="button">New policy</button><div class="segmented-switch policy-mode-buttons" role="group" aria-label="Routing policies"><button id="policies-enable" class="button primary compact" type="button" aria-pressed="true">Enable</button><button id="policies-disable" class="button secondary compact" type="button" aria-pressed="false">Disable</button></div></div></div><p class="policy-switch-hint">Switching policies may interrupt automatic-mode client connections. Individual rule settings are preserved.</p>
           <div class="table-wrap">
             <table>
               <thead><tr><th scope="col"><button type="button" class="client-sort" data-table-sort="policies-title" data-sort-key="priority"><span>Priority</span><span class="client-sort-indicator" aria-hidden="true"></span></button></th><th scope="col"><button type="button" class="client-sort" data-table-sort="policies-title" data-sort-key="name"><span>Name</span><span class="client-sort-indicator" aria-hidden="true"></span></button></th><th>Matches</th><th scope="col"><button type="button" class="client-sort" data-table-sort="policies-title" data-sort-key="destination"><span>Destination</span><span class="client-sort-indicator" aria-hidden="true"></span></button></th><th scope="col"><button type="button" class="client-sort" data-table-sort="policies-title" data-sort-key="status"><span>Status</span><span class="client-sort-indicator" aria-hidden="true"></span></button></th><th class="actions-column">Actions</th></tr></thead>
@@ -195,6 +243,8 @@
         <p>AWG Chain Easy is a web panel for managing a VPN gateway built on AmneziaWG 3, AmneziaWG 2 and WireGuard. It manages client profiles and routes traffic directly or through upstream tunnels using domain and IP rules and automatic failover.</p>
         <p class="about-mod-intro"><strong>AWG Chain Easy Mod adds:</strong></p>
         <ul>
+          <li>Status dashboard with incoming VPN, failover order, client totals by protocol, routing rules and DNS proxy.</li>
+          <li>Panel access over the VPN can be enabled per client profile.</li>
           <li>Per-client routing with optional destination rules for pinned tunnels.</li>
           <li>IPv6 upstream endpoints, priority-based failover and tunnel diagnostics.</li>
           <li>Unified export of .conf, vpn:// and QR codes, including the Amnezia format.</li>
@@ -312,8 +362,8 @@
     </form>
   </dialog>
 
-  <dialog id="rename-dialog" class="dialog footer-dialog" aria-labelledby="rename-title">
-    <div class="dialog-heading"><h2 id="rename-title">Edit client</h2></div>
+  <dialog id="rename-dialog" class="dialog footer-dialog client-settings-dialog" aria-labelledby="rename-title">
+    <div class="dialog-heading"><h2 id="rename-title">Client settings</h2></div>
     <form id="rename-form" class="stack-form">
       <label><span>Name</span><input id="rename-name" type="text" required maxlength="64" autocomplete="off"></label>
       <div class="client-routing-fields">
@@ -327,9 +377,13 @@
         <div class="client-address-edit"><span id="rename-address-prefix" class="mono"></span><input id="rename-address-octet" class="mono" aria-label="Last address octet" type="number" min="2" max="254" step="1" required></div>
         <p class="secondary-value">After changing the address, update the address in the client profile or import a fresh export.</p>
       </div>
+      <div class="client-panel-permission">
+        <label><input id="rename-panel-access" type="checkbox" aria-describedby="rename-panel-hint"> <span>Allow panel access over VPN</span></label>
+        <p id="rename-panel-hint" class="secondary-value">This profile can open the panel over VPN. The panel password is required.</p>
+      </div>
       <p id="rename-error" class="form-error" role="alert"></p>
 
-    <div class="confirmation-actions modal-footer"><button id="close-rename" class="button secondary" type="button">Cancel</button><button id="rename-save" class="button primary" type="submit">Save changes</button></div></form>
+    <div class="confirmation-actions modal-footer"><button id="rename-connection" class="button secondary" type="button">Connection</button><button id="close-rename" class="button secondary" type="button">Cancel</button><button id="rename-save" class="button primary" type="submit">Save changes</button></div></form>
   </dialog>
 
   <dialog id="config-dialog" class="dialog footer-dialog" aria-labelledby="config-title">

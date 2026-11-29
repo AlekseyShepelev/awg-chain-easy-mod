@@ -149,6 +149,8 @@ class RoutingManager {
     this.failoverError = null;
     this.failoverLastSwitchAt = null;
     this.appliedDefaultMark = null;
+    this.appliedDefaultRoute = { type: 'blocked' };
+    this.appliedFailoverSelection = null;
     this.upstreamStatistics = null;
     this.upstreamStatisticsTimer = null;
   }
@@ -537,7 +539,7 @@ class RoutingManager {
     if (result.status !== 0) throw new Error('Unable to apply direct client routing and pinned upstreams');
   }
 
-  nftScript() {
+  nftScript(defaultMark = routeMark(this.effectiveDefaultRoute(), this.state)) {
     const activePolicies = Object.values(this.state.policies).filter((item) => item.enabled).sort((a, b) => a.priority - b.priority || a.name.localeCompare(b.name));
     const system = this.systemDirectNetworks();
     const clientSets = this.clientSourceSets();
@@ -598,7 +600,7 @@ class RoutingManager {
       `    chain policy_gate { ${this.state.policiesEnabled !== false ? 'jump policy_routes;' : ''} }\n` +
       `    chain policy_routes {\n${classification ? `${classification}\n` : ''}    }\n` +
       `    chain default_route {\n` +
-      `        meta mark set ${routeMark(this.effectiveDefaultRoute(), this.state)} ct mark set meta mark\n` +
+      `        meta mark set ${defaultMark} ct mark set meta mark\n` +
       `    }\n` +
       `    chain enforce {\n` +
       `        type filter hook forward priority -10; policy accept;\n` +
@@ -644,7 +646,9 @@ class RoutingManager {
         run('ip', ['-4', 'route', 'replace', 'default', 'via', transit.tunnel, 'dev', device, 'metric', '10', 'table', table]);
       } else tryRun('ip', ['-4', 'route', 'delete', 'default', 'metric', '10', 'table', table]);
     }
-    const script = this.nftScript();
+    const route = this.effectiveDefaultRoute();
+    const mark = routeMark(route, this.state);
+    const script = this.nftScript(mark);
     const result = this.applyNftScript(script);
     if (result.status !== 0) {
       if ((result.stderr || '').includes('No such file or directory') && (result.stderr || '').includes('flush table')) {
@@ -652,7 +656,7 @@ class RoutingManager {
         if (retry.status !== 0) throw new Error(`nft reconciliation failed: ${(retry.stderr || retry.stdout).trim()}`);
       } else throw new Error(`nft reconciliation failed: ${(result.stderr || result.stdout).trim()}`);
     }
-    this.appliedDefaultMark = routeMark(this.effectiveDefaultRoute(), this.state);
+    this.recordAppliedDefault(route, mark);
   }
 
   effectiveDefaultRoute() {
@@ -749,12 +753,22 @@ class RoutingManager {
   }
 
   applyDefaultRoute() {
-    const mark = routeMark(this.effectiveDefaultRoute(), this.state);
-    if (mark === this.appliedDefaultMark) return;
+    const route = this.effectiveDefaultRoute();
+    const mark = routeMark(route, this.state);
+    if (mark === this.appliedDefaultMark) {
+      this.recordAppliedDefault(route, mark);
+      return;
+    }
     // Priority edits and switches preserve learned DNS sets and connection marks.
     const result = this.applyNftScript(`flush chain ${NFT_FAMILY} ${NFT_TABLE} default_route\nadd rule ${NFT_FAMILY} ${NFT_TABLE} default_route meta mark set ${mark} ct mark set meta mark\n`);
     if (result.status !== 0) throw new Error('Unable to update the default route');
+    this.recordAppliedDefault(route, mark);
+  }
+
+  recordAppliedDefault(route, mark) {
     this.appliedDefaultMark = mark;
+    this.appliedDefaultRoute = mark === BLOCK_MARK ? { type: 'blocked' } : { ...route };
+    this.appliedFailoverSelection = this.failover?.selectedId || null;
   }
 
   enabledCandidates(exclude = null) {
@@ -1153,8 +1167,8 @@ class RoutingManager {
     this.collectUpstreamStatistics();
     return {
       defaultRoute: this.state.defaultRoute,
-      effectiveDefaultRoute: this.effectiveDefaultRoute(),
-      failover: { config: this.failoverConfig(), selectedUpstreamId: this.failover?.selectedId || null,
+      effectiveDefaultRoute: { ...this.appliedDefaultRoute },
+      failover: { config: this.failoverConfig(), selectedUpstreamId: this.appliedFailoverSelection,
         preferredUpstreamIds: this.preferredFailoverCandidates(),
         health: this.failover?.snapshot() || {}, lastSwitchAt: this.failoverLastSwitchAt, error: this.failoverError },
       publishedUpstreamPorts: this.upstreamPorts,

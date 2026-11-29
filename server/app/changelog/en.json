@@ -1,5 +1,14 @@
 [
   [
+    "2.7",
+    [
+      "Status dashboard with incoming VPN, failover order, client totals by protocol, routing rules and DNS proxy.",
+      "Mobile navigation and layouts for client profiles, outgoing tunnels and DNS proxy.",
+      "Panel access over the VPN can be enabled per client profile.",
+      "The status dashboard reports the default route actually applied by the server."
+    ]
+  ],
+  [
     "2.6",
     [
       "IPv6 addresses in upstream tunnel endpoints.",

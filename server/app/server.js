@@ -218,7 +218,9 @@ async function loadState() {
       parsed.version = 6;
     }
     if (!parsed.nativeServer?.privateKey || !parsed.nativeServer?.publicKey) throw new Error('Native WireGuard server identity is missing');
-    for (const client of Object.values(parsed.clients)) {
+    for (const [id, client] of Object.entries(parsed.clients)) {
+      client.panelAccess = client.panelAccess === true ||
+        (client.panelAccess === undefined && legacyPanelClients.has(id));
       client.protocol ||= 'AWG3';
       if (client.reverseInitiation !== undefined) client.reverseInitiation = reverseInitiation(client.reverseInitiation);
     }
@@ -362,6 +364,7 @@ function mutate(operation) {
       clearChangedClientConnections(previous, state);
       const restarted = new Set(Object.values(state.clients).filter((client) => previous.clients[client.id] && previous.clients[client.id].enabled !== client.enabled).map((client) => client.id));
       observeStatistics(runtimeStats(), restarted);
+      updatePanelAccess();
     } catch (error) {
       state = previous;
       await routing.syncDirectClients();
@@ -426,6 +429,7 @@ function publicClients() {
       protocol: client.protocol || 'AWG3',
       address: client.address,
       enabled: client.enabled,
+      panelAccess: client.panelAccess === true,
       egress: client.egress || 'default',
       upstreamId: client.egress === 'upstream' ? client.upstreamId : null,
       useRoutingPolicies: !client.egress || client.egress === 'default' || (client.egress === 'upstream' && client.useRoutingPolicies === true),
@@ -673,6 +677,7 @@ async function api(request, response, url) {
       endpoint: Object.keys(PROTOCOLS).map((protocol) => `${protocol} ${endpoint(protocol)}`).join(' · '),
       endpoints: Object.fromEntries(Object.keys(PROTOCOLS).map((protocol) => [protocol, endpoint(protocol)])),
       addresses: Object.fromEntries(Object.keys(PROTOCOLS).map((protocol) => [protocol, `${serverFor(state, protocol).address}/24`])),
+      panelClientId: panelClients.get(panelSource(request.socket.remoteAddress)) || null,
       clients: clients.length, enabled: clients.filter((client) => client.enabled).length,
       connected: clients.filter((client) => client.enabled && client.runtimeLatestHandshakeAt && Date.now() - Date.parse(client.runtimeLatestHandshakeAt) < 300_000).length,
     });
@@ -806,6 +811,20 @@ async function api(request, response, url) {
     const body = await readJson(request);
     if (!body || typeof body !== 'object' || Array.isArray(body)) throw Object.assign(new Error('Invalid JSON'), { status: 400 });
     const { name } = body;
+    if (Object.hasOwn(body, 'panelAccess') && typeof body.panelAccess !== 'boolean') {
+      throw Object.assign(new Error('Panel access must be a boolean'), { status: 400 });
+    }
+    if (Object.keys(body).length === 1 && Object.hasOwn(body, 'panelAccess')) {
+      await routing.enqueue(async () => {
+        const current = clientById(match[1]);
+        const updated = { ...current, panelAccess: body.panelAccess, updatedAt: new Date().toISOString() };
+        const next = { ...state, clients: { ...state.clients, [current.id]: updated } };
+        await atomicWrite(STATE_FILE, `${JSON.stringify(next, null, 2)}\n`);
+        state = next;
+        updatePanelAccess();
+      });
+      return send(response, 200, { success: true });
+    }
     if (Object.hasOwn(body, 'name') && (typeof name !== 'string' || !name.trim() || name.trim().length > 64)) throw Object.assign(new Error('Name must contain 1-64 characters'), { status: 400 });
     await mutate(() => {
       const current = clientById(match[1]);
@@ -829,6 +848,7 @@ async function api(request, response, url) {
         const useRoutingPolicies = Object.hasOwn(body, 'useRoutingPolicies') ? body.useRoutingPolicies : current.useRoutingPolicies;
         Object.assign(current, routing.validateClientEgress({ egress, upstreamId, useRoutingPolicies }));
       }
+      if (Object.hasOwn(body, 'panelAccess')) current.panelAccess = body.panelAccess;
       if (Object.hasOwn(body, 'name')) current.name = name.trim();
       current.updatedAt = new Date().toISOString();
     });
@@ -893,7 +913,26 @@ const staticFiles = {
   '/styles.css': ['styles.css', 'text/css; charset=utf-8'],
 };
 
+const legacyPanelClients = new Set(env('WEBUI_VPN_CLIENT_IDS', '').split(',').map(id => id.trim()).filter(Boolean));
+let panelClients = new Map();
+const panelSource = address => address?.replace(/^::ffff:/, '') || '';
+
+function updatePanelAccess() {
+  panelClients = new Map(Object.entries(state.clients)
+    .filter(([, client]) => client.enabled === true && client.panelAccess === true)
+    .map(([id, client]) => [client.address, id]));
+}
+
+function canAccessPanelFrom(remoteAddress) {
+  const source = panelSource(remoteAddress);
+  const prefix = source.split('.').slice(0, 3).join('.');
+  return ![networkPrefix, legacyNetworkPrefix, nativeNetworkPrefix].includes(prefix) || panelClients.has(source);
+}
+
 async function handle(request, response) {
+  if (!canAccessPanelFrom(request.socket.remoteAddress)) {
+    return send(response, 403, 'Forbidden', 'text/plain; charset=utf-8');
+  }
   try {
     const url = new URL(request.url, `http://${request.headers.host || 'localhost'}`);
     if (url.pathname.startsWith('/api/')) return await api(request, response, url);
@@ -909,6 +948,7 @@ async function handle(request, response) {
 async function initialize() {
   state = await loadState();
   await writeArtifacts(state);
+  updatePanelAccess();
 }
 
 async function main() {

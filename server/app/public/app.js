@@ -126,7 +126,7 @@
     'Selected client upstream does not exist': 'Выбранный туннель клиента не существует', 'Client protocol cannot be changed': 'Протокол существующего клиента изменить нельзя',
     'Upstream is assigned to a client': 'Туннель назначен клиенту; сначала измените его режим',
     'Unable to apply failover routing; another check will retry.': 'Не удалось применить резервный маршрут; следующая проверка повторит попытку.', 'Online': 'Онлайн', 'Delete upstream': 'Удалить туннель', 'Delete routing policy': 'Удалить правило', 'Enable routing policies': 'Включить правила', 'Disable routing policies': 'Выключить правила', 'Routing policies are enabled': 'Правила маршрутизации включены', 'Routing policies are disabled': 'Правила маршрутизации выключены', 'Switching policies may interrupt automatic-mode client connections. Individual rule settings are preserved.': 'Переключение может прервать соединения клиентов в автоматическом режиме. Индивидуальные настройки правил сохраняются.', 'Clients': 'Клиенты', 'Routing': 'Маршрутизация', 'Sign out': 'Выйти',
-    'Primary navigation': 'Основная навигация', 'Interface language': 'Язык интерфейса',
+    'Menu': 'Меню', 'Connection endpoints': 'Адреса подключения', 'Failover order': 'Порядок резервирования', 'Incoming VPN': 'Входящий VPN', 'Total profiles': 'Всего', 'Primary navigation': 'Основная навигация', 'Interface language': 'Язык интерфейса',
     'Administrator sign in': 'Вход администратора', 'Use the password configured for this server.': 'Введите пароль, настроенный для этого сервера.',
     'Password': 'Пароль', 'Sign in': 'Войти', 'New client': 'Новый клиент',
     'Manage AWG3, legacy AWG2, and native WireGuard access profiles and connection state.': 'Управление профилями AWG3, AWG2 и WireGuard, подключениями и передачей данных.',
@@ -166,7 +166,8 @@
     'Interface': 'Интерфейс', 'Connection': 'Подключение', 'Handshake': 'Обмен ключами', 'No upstream tunnels configured.': 'Выходные туннели ещё не настроены.',
     'New destination policy': 'Новое правило маршрутизации', 'Lower priority numbers are evaluated first.': 'Правила с меньшим числом приоритета проверяются первыми.',
     'Priority': 'Приоритет', 'Domains': 'Домены', 'IPv4 networks': 'IPv4-сети', 'Create policy': 'Создать правило',
-    'Routing policies': 'Правила маршрутизации', 'Domain results are added with DNS TTL-based expiration.': 'Полученные IP-адреса доменов действуют в течение DNS TTL.',
+    'Website rules apply on a new DNS lookup. If a site still uses its old route after a rule change, reconnect the VPN on your device.': 'Правила для сайтов применяются при новом DNS-запросе. Если после изменения правила сайт всё ещё открывается по старому маршруту, переподключите VPN на устройстве.',
+    'Active: {active} of {total}': 'Активно {active} из {total}', 'Routing policies': 'Правила маршрутизации', 'Domain results are added with DNS TTL-based expiration.': 'Полученные IP-адреса доменов действуют в течение DNS TTL.',
     'Matches': 'Условия', 'No destination policies configured.': 'Правила маршрутизации ещё не настроены.',
     'Peer connection': 'Подключение к клиенту', 'Close': 'Закрыть',
     'Initiate the tunnel from this server when the remote peer cannot reach it directly.': 'Инициируйте туннель с этого сервера, если удалённая сторона не может подключиться напрямую.',
@@ -226,16 +227,38 @@
     'amneziawg-go version': 'Версия amneziawg-go',
     'Edit tunnel names, addresses, ports, priorities and configurations in the panel.': 'Редактирование имён, адресов, портов, приоритетов и конфигураций туннелей из панели.',
     'Sortable tables, editable client IP addresses and sign-in sessions that survive container restarts.': 'Сортировка таблиц, изменение IP-адресов клиентов и сохранение входа после перезапуска контейнера.',
-    'Rules apply first. Other traffic follows the panel route, with failover if enabled. DNS uses the proxy on Server A.': 'Сначала применяются правила. Остальной трафик идёт по общему маршруту панели. Если включено резервирование, панель может выбрать другой туннель. DNS через прокси сервера A.',
-    'All traffic and DNS go directly through eth0 on Server A. Routing rules and failover are off for this client.': 'Весь трафик и DNS идут напрямую через eth0 сервера A. Правила и резервирование для этого клиента отключены.',
-    'Matching traffic follows the rules. Other traffic uses the selected tunnel. DNS uses the proxy on Server A. If the tunnel fails, its traffic is blocked. Direct rules keep working.': 'Совпавший трафик идёт по правилам, остальной — через выбранный туннель. DNS через прокси сервера A. При отказе туннеля трафик через него блокируется. Прямые правила продолжают работать.',
-    'All traffic and DNS use the selected tunnel. Routing rules and failover are off. If the tunnel fails, access is blocked.': 'Весь трафик и DNS идут через выбранный туннель. Правила и резервирование отключены. При отказе туннеля доступ блокируется.',
+    'Rules apply first. Other traffic follows the panel route, with failover if enabled. DNS uses the proxy on {server}.': 'Сначала применяются правила. Остальной трафик идёт по общему маршруту панели. Если включено резервирование, панель может выбрать другой туннель. DNS через прокси {server}.',
+    'All traffic and DNS go directly through eth0 on {server}. Routing rules and failover are off for this client.': 'Весь трафик и DNS идут напрямую через eth0 {server}. Правила и резервирование для этого клиента отключены.',
+    'Matching traffic follows the rules. Other traffic uses the tunnel {tunnel}. DNS uses the proxy on {server}. If the tunnel fails, its traffic is blocked. Direct rules keep working.': 'Совпавший трафик идёт по правилам, остальной — через туннель {tunnel}. DNS через прокси {server}. При отказе туннеля трафик через него блокируется. Прямые правила продолжают работать.',
+    'All traffic and DNS use the tunnel {tunnel}. Routing rules and failover are off. If the tunnel fails, access is blocked.': 'Весь трафик и DNS идут через туннель {tunnel}. Правила и резервирование отключены. При отказе туннеля доступ блокируется.',
     'Online since': 'Онлайн с',
     'Routing rules updated': 'Правила маршрутизации обновлены',
     'Reconnect affected VPN clients to apply the changes.': 'Чтобы изменения вступили в силу, переподключите затронутых VPN-клиентов.',
     'After saving, reconnect the VPN on the client device to apply the changes.': 'После сохранения переподключите VPN на устройстве клиента, чтобы изменения вступили в силу.',
+    'Overview': 'Статус',
+    'Client settings': 'Настройки клиента',
+    'Allow panel access over VPN': 'Разрешить доступ к панели через VPN',
+    'This profile can open the panel over VPN. The panel password is required.': 'Через этот профиль можно открыть панель по VPN. Для входа нужен пароль.',
+    'Panel access': 'Доступ к панели',
+    'Revoke panel access': 'Отозвать доступ к панели',
+    'This VPN profile is used to open the panel. Saving will close access through this profile. Use the SSH tunnel to sign in again.': 'Панель открыта через этот VPN-профиль. После сохранения доступ через него закроется. Для повторного входа используй SSH-туннель.',
+    'Panel access revoked. Sign in through the SSH tunnel.': 'Доступ через этот VPN-профиль закрыт. Войди через SSH-туннель.',
+    'Panel access must be a boolean': 'Доступ к панели должен быть включён или выключен.',
+    'Current route': 'Текущий маршрут',
+    'Default route for clients in Automatic mode when no rule matches.': 'Маршрут для клиентов в режиме «Автоматически», если ни одно правило не подошло.',
+    'On failure, the panel selects an available tunnel by priority. Traffic is blocked if none is available.': 'При сбое панель выбирает доступный туннель по приоритету. Если доступных туннелей нет, трафик блокируется.',
+    'Effective route': 'Сейчас используется',
+    'Rules and DNS': 'Правила и DNS',
+    'Rules': 'Правила',
+    'Active': 'Активные',
+    'Last route switch': 'Последнее переключение',
+    'Using a backup tunnel': 'Используется резерв',
+    'Status data is stale. Showing the last successful update.': 'Данные устарели. Показано последнее успешное обновление.',
+    'Waiting for status data.': 'Ожидание данных о состоянии.',
     'Changelog': 'История изменений', 'Build date': 'Дата сборки', 'Commit date': 'Дата коммита',
     'Changelog unavailable': 'История изменений недоступна',
+    'Status dashboard with incoming VPN, failover order, client totals by protocol, routing rules and DNS proxy.': 'Панель «Статус» с входящим VPN, очередностью резервирования, числом клиентов по протоколам, правилами и DNS-прокси.',
+    'Panel access over the VPN can be enabled per client profile.': 'Доступ к панели из VPN настраивается для каждого профиля.',
     'Per-client routing with optional destination rules for pinned tunnels.': 'Индивидуальная маршрутизация клиентов с возможностью учитывать правила для закреплённых туннелей.',
     'IPv6 upstream endpoints, priority-based failover and tunnel diagnostics.': 'Выходные туннели с IPv6-адресами, резервирование по приоритетам и диагностика туннелей.',
     'Unified export of .conf, vpn:// and QR codes, including the Amnezia format.': 'Единый экспорт .conf, vpn:// и QR-кодов, включая формат Amnezia.',
@@ -301,7 +324,7 @@ const { t, text } = window.I18N;
 const elements = Object.fromEntries([
   'confirm-action-dialog', 'confirm-action-title', 'confirm-action-message', 'confirm-action-cancel', 'confirm-action-accept', 'login-view', 'app-view', 'logout-button', 'login-form', 'password', 'login-error',
   'new-client-button', 'create-panel', 'cancel-create-button', 'create-form', 'client-name', 'client-protocol',
-  'create-error', 'page-message', 'endpoint-value', 'client-count', 'connected-count', 'amneziawg-version',
+  'create-error', 'page-message', 'endpoint-value',
   'client-rows', 'empty-state', 'empty-create-button', 'refresh-button', 'reset-statistics-button', 'upstreams-refresh', 'reset-upstream-statistics', 'last-updated',
   'qr-dialog', 'qr-title', 'qr-image', 'qr-vpn-image', 'qr-vpn-status', 'qr-conf-panel', 'qr-amnezia-panel',  'close-qr-button',
   'rename-dialog', 'rename-title', 'close-rename', 'rename-form', 'rename-name', 'rename-route', 'rename-route-hint', 'client-route', 'client-route-hint', 'rename-error', 'rename-save', 'config-copy', 'config-vpn-text', 'config-download', 'config-dialog', 'config-title', 'config-text', 'config-loading', 'config-error', 'close-config-button',
@@ -309,7 +332,6 @@ const elements = Object.fromEntries([
   'peer-connection-enabled', 'peer-connection-fields', 'peer-connection-endpoint', 'peer-connection-keepalive', 'peer-connection-error',
   'upstream-listen-port', 'upstream-port-hint',
   'primary-nav', 'clients-page', 'routing-page', 'settings-page', 'about-page', 'about-version', 'about-commit', 'about-build-commit', 'about-awg', 'server-settings-form', 'settings-server-name', 'settings-panel-name', 'server-settings-message', 'dns-settings-form', 'dns-settings-rows', 'dns-settings-message', 'dns-add', 'dns-test', 'qr-settings-form', 'settings-qr-format', 'qr-settings-message', 'new-upstream-button', 'new-policy-button',
-  'dns-status', 'dns-upstream', 'upstream-count', 'policy-count',
   'default-route-form', 'default-route', 'default-route-error',
   'failover-status', 'failover-runtime-error', 'failover-settings', 'failover-form', 'failover-fields',
   'failover-interval', 'failover-timeout', 'failover-failures',
@@ -318,7 +340,7 @@ const elements = Object.fromEntries([
   'upstream-file', 'upstream-config', 'upstream-error', 'upstream-rows', 'upstream-empty',
   'policy-create-panel', 'cancel-policy-button', 'policy-form', 'policy-name',
   'policy-priority', 'policy-route', 'policy-domains', 'policy-networks', 'policy-error',
-  'policies-enable', 'policies-disable', 'policies-global-status', 'policy-rows', 'policy-empty', 'policy-create-title', 'policy-submit-button',
+  'policies-enable', 'policies-disable', 'policy-rows', 'policy-empty', 'policy-create-title', 'policy-submit-button',
 ].map((id) => [id, document.getElementById(id)]));
 
 let refreshTimer;
@@ -346,6 +368,8 @@ async function request(url, options = {}) {
 }
 
 function showLogin() {
+  mobileNavToggle.hidden = true;
+  closeMobileNavigation();
   clearInterval(refreshTimer);
   failoverFormDirty = false;
   defaultRouteDirty = false;
@@ -360,10 +384,12 @@ function showLogin() {
 }
 
 function showApp() {
+  mobileNavToggle.hidden = false;
   elements['login-view'].hidden = true;
   elements['app-view'].hidden = false;
   elements['logout-button'].hidden = false;
   elements['primary-nav'].hidden = false;
+  showPage('status');
   refresh();
   clearInterval(refreshTimer);
   refreshTimer = setInterval(refresh, 5000);
@@ -572,13 +598,17 @@ function updateClientModeHint(select, hint) {
   const pinned = value.startsWith('upstream:');
   policies.disabled = !pinned;
   policies.value = pinned ? (policies.dataset.preferred === 'yes' ? 'yes' : 'no') : value === 'default' ? 'yes' : 'no';
-  if (value === 'default') text(hint, 'Rules apply first. Other traffic follows the panel route, with failover if enabled. DNS uses the proxy on Server A.');
-  else if (value === 'direct') text(hint, 'All traffic and DNS go directly through eth0 on Server A. Routing rules and failover are off for this client.');
-  else if (policies.value === 'yes') text(hint, 'Matching traffic follows the rules. Other traffic uses the selected tunnel. DNS uses the proxy on Server A. If the tunnel fails, its traffic is blocked. Direct rules keep working.');
-  else text(hint, 'All traffic and DNS use the selected tunnel. Routing rules and failover are off. If the tunnel fails, access is blocked.');
+  const names = {
+    server: lastData?.guiSettings?.panelName || 'Server A',
+    tunnel: lastData?.routing.upstreams.find(upstream => 'upstream:' + upstream.id === value)?.name || t('Missing upstream')
+  };
+  if (value === 'default') text(hint, 'Rules apply first. Other traffic follows the panel route, with failover if enabled. DNS uses the proxy on {server}.', names);
+  else if (value === 'direct') text(hint, 'All traffic and DNS go directly through eth0 on {server}. Routing rules and failover are off for this client.', names);
+  else if (policies.value === 'yes') text(hint, 'Matching traffic follows the rules. Other traffic uses the tunnel {tunnel}. DNS uses the proxy on {server}. If the tunnel fails, its traffic is blocked. Direct rules keep working.', names);
+  else text(hint, 'All traffic and DNS use the tunnel {tunnel}. Routing rules and failover are off. If the tunnel fails, access is blocked.', names);
 }
 
-function upstreamConnectionBadge(upstream) {
+function upstreamConnectionBadge(upstream, showDuration = true) {
   const states = {
     connected: ['Connected', 'running', 'A recent authenticated handshake succeeded. Traffic forwarding is not actively probed.'],
     awaiting: ['Awaiting', 'disabled', 'No handshake yet. An idle tunnel may wait for traffic.'],
@@ -596,7 +626,7 @@ function upstreamConnectionBadge(upstream) {
     badge.replaceChildren(badge.firstChild, wording);
   }
   badge.title = t(description);
-  if (upstream.connectionStatus !== 'connected' || !upstream.connectedSince) return badge;
+  if (!showDuration || upstream.connectionStatus !== 'connected' || !upstream.connectedSince) return badge;
   const box = document.createElement('div');
   box.className = 'resource-details upstream-connection-duration';
   box.append(badge, durationLine(upstream.connectedSince, 'Connected since'));
@@ -933,16 +963,16 @@ function renderRouting(routing) {
     elements[id].setAttribute('aria-pressed', String(active));
   }
 
-  text(elements['policies-global-status'], routing.policiesEnabled !== false ? 'Routing policies are enabled' : 'Routing policies are disabled');
+  text(document.getElementById('policies-summary'), 'Active: {active} of {total}', {
+    active: routing.policiesEnabled === false ? 0 : routing.policies.filter(policy => policy.enabled).length,
+    total: routing.policies.length
+  });
   for (const [select, hint] of [['client-route', 'client-route-hint'], ['rename-route', 'rename-route-hint']]) {
     updateRouteSelect(elements[select], routing.upstreams, undefined, true);
     updateClientModeHint(elements[select], elements[hint]);
   }
   publishedUpstreamPorts = routing.publishedUpstreamPorts || [];
   elements['upstream-port-hint'].textContent = t('{hint} Leave blank to preserve the imported setting.', { hint: publishedPortsHint() });
-  elements['dns-upstream'].textContent = (routing.dns.upstreams || [routing.dns.upstream]).join(' → ');
-  elements['upstream-count'].textContent = routing.upstreams.length;
-  elements['policy-count'].textContent = routing.policies.length;
   updateRouteSelect(elements['default-route'], routing.upstreams, defaultRouteDirty ? undefined : routeValue(routing.defaultRoute));
   updateRouteSelect(elements['policy-route'], routing.upstreams);
   renderUpstreams(routing);
@@ -951,12 +981,8 @@ function renderRouting(routing) {
   renderRouteMode(routing);
 }
 
-function upstreamAvailability(upstream, {config, health}, open) {
+function upstreamHealthBadge(upstream, {config, health}) {
   const sample = health[upstream.id];
-  if (config.enabled && sample) {
-    upstreamCheckTimes.set(upstream.id, { checkedAt: sample.checkedAt, lastSuccessAt: sample.lastSuccessAt });
-  }
-  const times = config.enabled ? sample : upstreamCheckTimes.get(upstream.id);
   const status = sample?.status || 'checking';
   const retrying = status === 'healthy' && sample.failures > 0;
   const checkable = config.enabled && upstream.enabled && upstream.failoverPriority != null;
@@ -967,9 +993,19 @@ function upstreamAvailability(upstream, {config, health}, open) {
           : t(status[0].toUpperCase() + status.slice(1));
   const tone = !checkable ? 'disabled' : status === 'healthy' && !retrying ? 'running'
     : ['unavailable', 'unhealthy'].includes(status) ? 'failed' : 'warning';
+  return stateBadge(label, tone);
+}
+
+function upstreamAvailability(upstream, failover, open) {
+  const {config, health} = failover;
+  const sample = health[upstream.id];
+  if (config.enabled && sample) {
+    upstreamCheckTimes.set(upstream.id, { checkedAt: sample.checkedAt, lastSuccessAt: sample.lastSuccessAt });
+  }
+  const times = config.enabled ? sample : upstreamCheckTimes.get(upstream.id);
   const box = document.createElement('div');
   box.className = 'resource-details';
-  box.append(stateBadge(label, tone));
+  box.append(upstreamHealthBadge(upstream, failover));
   const details = document.createElement('details');
   details.className = 'upstream-check-details';
   details.open = open;
@@ -1047,8 +1083,10 @@ function openRenameClient(client, field = 'name') {
   document.getElementById('rename-route-policies').dataset.preferred = client.egress === 'upstream' && client.useRoutingPolicies ? 'yes' : 'no';
   updateClientModeHint(elements['rename-route'], elements['rename-route-hint']);
   text(elements['rename-error'], '');
+  document.getElementById('rename-panel-access').checked = client.panelAccess === true;
   originalClientEdit = {
     name: client.name,
+    panelAccess: client.panelAccess === true,
     addressOctet: Number(client.address.slice(divider)),
     route: clientModeValue(client),
     useRoutingPolicies: client.egress === 'upstream' && client.useRoutingPolicies === true,
@@ -1203,13 +1241,18 @@ function renderClients(clients) {
       ruleLine.append(rules);
       name.append(ruleLine);
     }
+    if (client.panelAccess) {
+      const access = editShortcut('', () => openRenameClient(client, 'panel-access'));
+      access.classList.add('client-panel-access-badge');
+      access.append(stateBadge('Panel access', 'enabled'));
+      name.append(access);
+    }
     if (client.reverseInitiation) name.title = t('Initiates to {endpoint}; keepalive {seconds}s', { endpoint: client.reverseInitiation.endpoint, seconds: client.reverseInitiation.persistentKeepalive });
     const transfer = trafficDisplay(client);
     const actions = document.createElement('div');
     actions.className = 'row-actions';
 
-    actions.append(button('Edit', 'secondary', () => openRenameClient(client)));
-    actions.append(button('Connection', 'secondary', () => openPeerConnection(client)));
+    actions.append(button('Settings', 'secondary', () => openRenameClient(client)));
     actions.append(button('Export', 'secondary', () => openClientExport(client)));
     actions.append(button('Reset', 'danger', async () => {
       if (!await confirmAction('Reset statistics', 'Reset statistics for client “{name}”? Traffic totals and the saved last handshake will be cleared for this client only. Keys, configuration and VPN connections are preserved. This cannot be undone in the panel. Continue?', 'Reset', { name: client.name })) return;
@@ -1233,7 +1276,7 @@ function renderClients(clients) {
     actions.classList.add('client-actions');
     const actionButtons = [...actions.children];
     actions.replaceChildren();
-    for (const group of [actionButtons.slice(0, 3), actionButtons.slice(3)]) {
+    for (const group of [actionButtons.slice(0, 2), actionButtons.slice(2)]) {
       const line = document.createElement('div');
       line.className = 'client-action-line';
       line.append(...group);
@@ -1262,28 +1305,148 @@ async function refresh() {
       request('/api/routing'),
       request('/api/settings'),
     ]);
-    lastData = { status, clients, routing, guiSettings };
+    lastData = { status, clients, routing, guiSettings, refreshedAt: Date.now() };
     renderData(lastData);
     upstreamRefreshError.hidden = true;
+    document.getElementById('overview-stale').hidden = true;
     showMessage('');
   } catch (error) {
     text(upstreamRefreshError, error.message);
     upstreamRefreshError.hidden = false;
+    const stale = document.getElementById('overview-stale');
+    text(stale, lastData ? 'Status data is stale. Showing the last successful update.' : 'Waiting for status data.');
+    stale.hidden = false;
     if (!lastData) text(elements['failover-status'], 'Unknown');
     if (!elements['app-view'].hidden) showMessage(error.message);
   }
 }
 
-function renderData({ status, clients, routing, guiSettings }) {
-    elements['endpoint-value'].textContent = status.endpoints
-      ? Object.entries(status.endpoints).map(([protocol, value]) => `${protocol === 'WG' ? 'WireGuard' : protocol} ${value}`).join('\n')
-      : status.endpoint.split(' · ').join('\n');
-    elements['endpoint-value'].title = status.endpoint;
-    elements['amneziawg-version'].textContent = status.amneziawg?.version || t('Unknown');
-    elements['amneziawg-version'].title = status.amneziawg?.image || '';
-    elements['client-count'].textContent = status.clients;
-    elements['connected-count'].textContent = status.connected;
+function overviewFacts(id, rows) {
+  const nodes = rows.flatMap(([label, value]) => {
+    const term = document.createElement('dt');
+    const detail = document.createElement('dd');
+    term.textContent = t(label);
+    detail.append(value);
+    return [term, detail];
+  });
+  document.getElementById(id).replaceChildren(...nodes);
+}
+
+function renderOverview(clients, routing, refreshedAt) {
+  document.getElementById('overview-vpn-status').replaceChildren(stateBadge('Running', 'running'));
+  const { failover, effectiveDefaultRoute: route } = routing;
+  const automatic = failover.config.enabled;
+  const upstreams = [...routing.upstreams].sort((a, b) =>
+    (a.failoverPriority ?? Infinity) - (b.failoverPriority ?? Infinity) || a.name.localeCompare(b.name, I18N.locale));
+  const preferred = upstreams.find(tunnel => tunnel.enabled && tunnel.failoverPriority != null);
+  const active = upstreams.find(tunnel => tunnel.id === route.upstreamId);
+  const activeName = active?.name || (route.type === 'direct' ? directRouteLabel() : t('Blocked'));
+  const time = value => value ? new Date(value).toLocaleTimeString(I18N.locale) : '—';
+  text(document.getElementById('overview-updated'), 'Updated {time}', { time: time(refreshedAt) });
+  const alert = document.getElementById('overview-route-alert');
+  const blocking = route.type === 'blocked';
+  const backup = automatic && active && preferred && active.failoverPriority > preferred.failoverPriority;
+  const notice = blocking ? 'Route blocked' : backup ? 'Using a backup tunnel' : failover.error || '';
+  text(alert, notice);
+  alert.hidden = !notice;
+  alert.classList.toggle('failed', blocking);
+  alert.classList.toggle('warning', !blocking);
+  const routeRows = [['Operating mode', t(automatic ? 'Automatic failover' : 'Fixed route')]];
+  if (automatic) {
+    const chain = document.createElement('span');
+    chain.className = 'overview-inline overview-failover-chain';
+    for (const tunnel of upstreams.filter(item => item.enabled && item.failoverPriority != null)) {
+      if (chain.childElementCount) {
+        const arrow = document.createElement('span');
+        arrow.setAttribute('aria-hidden', 'true');
+        arrow.className = 'overview-chain-arrow';
+        arrow.textContent = '→';
+        chain.append(arrow);
+      }
+      const item = document.createElement('span');
+      item.className = 'overview-inline overview-chain-item';
+      item.append(tunnel.name);
+      if (tunnel.id === active?.id) item.setAttribute('aria-current', 'true');
+      const badge = upstreamHealthBadge(tunnel, failover);
+      if (!badge.classList.contains('running')) item.append(badge);
+      chain.append(item);
+    }
+    routeRows.push(['Failover order', chain.childElementCount ? chain : '—']);
+  }
+  const activeValue = document.createElement('span');
+  activeValue.className = blocking ? 'overview-active failed' : 'overview-active running';
+  activeValue.textContent = activeName;
+  routeRows.unshift(['Effective route', activeValue]);
+  if (automatic) routeRows.push(['Last route switch', time(failover.lastSwitchAt)]);
+  overviewFacts('overview-route-facts', routeRows);
+
+  const tbody = document.getElementById('overview-tunnel-rows');
+  tbody.replaceChildren(...upstreams.map(tunnel => {
+    const tr = document.createElement('tr');
+    tr.classList.toggle('overview-current-tunnel', tunnel.id === active?.id);
+    const name = document.createElement('span');
+    name.className = 'overview-inline';
+    const title = document.createElement('strong');
+    title.textContent = tunnel.name;
+    name.append(title);
+    if (automatic && tunnel.enabled && tunnel.failoverPriority != null) {
+      const primary = tunnel.failoverPriority === preferred?.failoverPriority;
+      name.append(stateBadge(primary ? 'Primary route' : 'Backup', primary ? 'enabled' : 'enabled upstream-backup'));
+    }
+    const ping = tunnel.endpointPing;
+    const pingValue = ping?.status === 'ok' ? t('{ms} ms', { ms: Math.round(ping.ms) })
+      : ping?.status === 'timeout' ? t('No reply') : '—';
+    tr.append(cell('Server', name), cell('Availability', upstreamHealthBadge(tunnel, failover)),
+      cell('Connection', upstreamConnectionBadge(tunnel, false)),
+      cell('Ping', tunnel.endpoint?.startsWith('[') ? pingValue + ' · IPv6' : pingValue));
+    return tr;
+  }));
+  document.getElementById('overview-tunnels-empty').hidden = upstreams.length > 0;
+  tbody.closest('table').hidden = upstreams.length === 0;
+
+  const online = clients.filter(client => clientStatus(client) === 'Online');
+  const enabled = clients.filter(client => client.enabled).length;
+  const count = (value, style) => {
+    const node = document.createElement('span');
+    node.className = style;
+    node.textContent = String(value);
+    return node;
+  };
+  overviewFacts('overview-client-facts', [
+    ['Total profiles', String(clients.length)],
+    ['Online', count(online.length, 'overview-count-online')],
+    ['Enabled', count(enabled, 'overview-count-enabled')],
+    ['Disabled', count(clients.length - enabled, 'overview-count-disabled')]
+  ]);
+  overviewFacts('overview-protocols', ['AWG3', 'AWG2', 'WG'].map(protocol => [
+    protocol === 'WG' ? 'WireGuard' : protocol,
+    String(clients.filter(client => (client.protocol || 'AWG3') === protocol).length)
+  ]));
+
+  const policiesEnabled = routing.policiesEnabled !== false;
+  const dnsRunning = routing.dns?.status === 'running';
+  overviewFacts('overview-rules-facts', [
+    ['Rules', stateBadge(policiesEnabled ? 'Enabled' : 'Disabled', policiesEnabled ? 'running' : 'disabled')],
+    ['Active', String(policiesEnabled ? routing.policies.filter(policy => policy.enabled).length : 0)]
+  ]);
+  document.getElementById('overview-dns-status').replaceChildren(
+    stateBadge(dnsRunning ? 'Running' : 'Unknown', dnsRunning ? 'running' : 'warning')
+  );
+  document.getElementById('overview-dns').textContent = (routing.dns?.upstreams || []).join(' → ') || '—';
+}
+
+function renderData({ status, clients, routing, guiSettings, refreshedAt }) {
+    const endpoints = status.endpoints
+      ? Object.entries(status.endpoints).map(([protocol, value]) => `${protocol === 'WG' ? 'WireGuard' : protocol} ${value}`)
+      : status.endpoint.split(' · ');
+    elements['endpoint-value'].textContent = endpoints.join('\n');
+    document.getElementById('endpoint-inline').replaceChildren(...endpoints.map(value => {
+      const item = document.createElement('span');
+      item.textContent = value;
+      return item;
+    }));
     elements['last-updated'].textContent = t('Updated {time}', { time: new Date().toLocaleTimeString(I18N.locale) });
+    renderOverview(clients, routing, refreshedAt);
     renderClients(clients);
     renderRouting(routing);
     renderGuiSettings(guiSettings);
@@ -1335,6 +1498,8 @@ window.addEventListener('awg-language-change', () => {
 });
 
 function showPage(page) {
+  closeMobileNavigation(true);
+  document.getElementById('status-page').hidden = page !== 'status';
   elements['clients-page'].hidden = page !== 'clients';
   elements['routing-page'].hidden = page !== 'routing';
   elements['settings-page'].hidden = page !== 'settings';
@@ -1354,7 +1519,12 @@ function showPage(page) {
       commit.replaceChildren(link);
     }
   }).catch(error => showMessage(error.message));
-  for (const item of document.querySelectorAll('.nav-button')) item.classList.toggle('active', item.dataset.page === page);
+  for (const item of document.querySelectorAll('.nav-button')) {
+    const active = item.dataset.page === page;
+    item.classList.toggle('active', active);
+    if (active) item.setAttribute('aria-current', 'page');
+    else item.removeAttribute('aria-current');
+  }
 }
 
 function listValues(value) {
@@ -1397,10 +1567,47 @@ elements['login-form'].addEventListener('submit', async (event) => {
   } catch (error) { text(elements['login-error'], error.message); }
 });
 
+const mobileNavToggle = document.getElementById('mobile-nav-toggle');
+const mobileNav = elements['primary-nav'];
+const logoutButton = elements['logout-button'];
+const headerActions = logoutButton.parentElement;
+const narrowHeader = matchMedia('(max-width: 760px)');
+
+function closeMobileNavigation(restoreFocus = false) {
+  if (restoreFocus && mobileNavToggle.getAttribute('aria-expanded') === 'true') mobileNavToggle.focus();
+  mobileNavToggle.setAttribute('aria-expanded', 'false');
+}
+
+function placeLogoutButton() {
+  closeMobileNavigation();
+  (narrowHeader.matches ? mobileNav : headerActions).append(logoutButton);
+}
+
+placeLogoutButton();
+narrowHeader.addEventListener('change', placeLogoutButton);
+mobileNavToggle.addEventListener('click', () => {
+  const open = mobileNavToggle.getAttribute('aria-expanded') === 'false';
+  mobileNavToggle.setAttribute('aria-expanded', String(open));
+  if (open) mobileNav.querySelector('[aria-current="page"]')?.focus();
+});
+document.addEventListener('click', event => {
+  if (!mobileNav.contains(event.target) && !mobileNavToggle.contains(event.target)) closeMobileNavigation();
+});
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape') closeMobileNavigation(true);
+});
 elements['logout-button'].addEventListener('click', async () => {
   try { await request('/api/session', { method: 'DELETE' }); } finally { showLogin(); }
 });
 for (const item of document.querySelectorAll('.nav-button')) item.addEventListener('click', () => showPage(item.dataset.page));
+document.getElementById('overview-refresh').addEventListener('click', refresh);
+for (const item of document.querySelectorAll('[data-overview-page]')) {
+  item.addEventListener('click', () => {
+    showPage(item.dataset.overviewPage);
+    const target = document.getElementById(item.dataset.overviewTarget || item.dataset.overviewPage + '-page');
+    target?.scrollIntoView({ block: 'start' });
+  });
+}
 elements['new-client-button'].addEventListener('click', openCreate);
 elements['empty-create-button'].addEventListener('click', openCreate);
 elements['cancel-create-button'].addEventListener('click', () => elements['create-panel'].close());
@@ -1606,6 +1813,10 @@ for (const [select, hint] of [['client-route', 'client-route-hint'], ['rename-ro
   });
 }
 
+document.getElementById('rename-connection').addEventListener('click', () => {
+  const client = lastData?.clients.find(item => item.id === renamingClientId);
+  if (client) openPeerConnection(client);
+});
 elements['close-rename'].addEventListener('click', () => elements['rename-dialog'].close());
 elements['rename-dialog'].addEventListener('close', () => { renamingClientId = null; });
 elements['rename-form'].addEventListener('submit', async (event) => {
@@ -1620,6 +1831,9 @@ elements['rename-form'].addEventListener('submit', async (event) => {
   if (route !== originalClientEdit.route) Object.assign(payload, clientModeBody(route));
   const useRoutingPolicies = route.startsWith('upstream:') && document.getElementById('rename-route-policies').value === 'yes';
   if (useRoutingPolicies !== originalClientEdit.useRoutingPolicies) payload.useRoutingPolicies = useRoutingPolicies;
+  const access = document.getElementById('rename-panel-access').checked;
+  if (access !== originalClientEdit.panelAccess) payload.panelAccess = access;
+  const locksCurrent = payload.panelAccess === false && lastData?.status.panelClientId === renamingClientId;
   if (!Object.keys(payload).length) {
     elements['rename-dialog'].close();
     return;
@@ -1627,9 +1841,15 @@ elements['rename-form'].addEventListener('submit', async (event) => {
   elements['rename-save'].disabled = true;
   text(elements['rename-error'], '');
   try {
+    if (locksCurrent && !await confirmAction('Revoke panel access',
+      'This VPN profile is used to open the panel. Saving will close access through this profile. Use the SSH tunnel to sign in again.',
+      'Revoke panel access')) return;
     await request(`/api/wireguard/client/${renamingClientId}`, { method: 'PUT', body: JSON.stringify(payload) });
     elements['rename-dialog'].close();
-    await refresh();
+    if (locksCurrent) {
+      clearInterval(refreshTimer);
+      showMessage('Panel access revoked. Sign in through the SSH tunnel.');
+    } else await refresh();
   } catch (error) { text(elements['rename-error'], error.message); }
   finally { elements['rename-save'].disabled = false; }
 });
