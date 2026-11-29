@@ -1,15 +1,24 @@
-# AWG Chain Easy
+# AWG Chain Easy Mod
 
-`server` recreates the operating model of
-`ghcr.io/gennadykataev/awg-easy` with AWG3, legacy AWG2, and native WireGuard
-inbounds: one container runs all three userspace tunnels and an authenticated
-browser UI.
+**English** · [Русский](README.ru.md)
 
-It does not run the original image because that project predates the AWG 3
-header-protection protocol. This local image builds on the pinned
-`amneziavpn/amneziawg-go:3.1.20260828` runtime and adds the management service.
-Existing AWG3 profiles continue to use their current settings; the optional
-3.1 `RandomTrailers` and `DisableCookies` settings are not enabled.
+AWG Chain Easy Mod is a self-hosted VPN gateway and browser-based management panel
+for AmneziaWG 3, AmneziaWG 2, and WireGuard. Connect client devices to one gateway
+and send their traffic directly, through an upstream tunnel, or to a blocked route.
+
+This fork builds on [AWG Chain Easy by artyomb](https://github.com/artyomb/awg-chain-easy).
+
+## What the Mod adds
+
+- A Status dashboard for incoming VPN, the applied route and failover order,
+  outgoing tunnel health, client counts by protocol, routing rules, and DNS.
+- Per-client routing and optional destination rules for pinned tunnels.
+- Per-profile permission to reach the password-protected panel over VPN.
+- IPv6 upstream endpoints, ping diagnostics, and priority-based failover.
+- Unified export as a .conf file, an Amnezia vpn:// key, or a QR code.
+- Persistent traffic and handshake statistics, a mobile menu, and a Russian and
+  English interface.
+- Build information and a localized changelog under **About → ?**.
 
 ## Features
 
@@ -35,6 +44,8 @@ Existing AWG3 profiles continue to use their current settings; the optional
 ## Prepare and start
 
 ```bash
+git clone https://github.com/AlekseyShepelev/awg-chain-easy-mod.git
+cd awg-chain-easy-mod/server
 ./prepare.sh vpn.example.com
 ./set-password.sh
 ./manage.sh up
@@ -75,6 +86,16 @@ Authentication permits five failed or pending attempts per client address in
 five minutes. At most four login requests can read bodies or verify passwords at
 once; extra requests receive 503. Verification runs asynchronously with a
 five-second process deadline. Login bodies are limited to 4 KiB and ten seconds.
+
+## Update an existing installation
+
+Back up server/.env and the persistent configuration directory before updating.
+The default location is server/config. If Compose mounts another directory at
+/etc/wireguard, back up that directory instead. In a clean clone, review the
+changelog, update the checkout with git pull --ff-only, then run ./manage.sh up
+from server. Updating the image may briefly interrupt VPN connectivity.
+For a deployment pinned to a custom APP_IMAGE, review which image Compose will
+use before recreating the container.
 
 ## Compatible environment settings
 
@@ -140,8 +161,8 @@ Imported configs must have exactly one peer, an IPv4 interface address, the
 complete AWG parameter set for their protocol version, and
 `AllowedIPs = 0.0.0.0/0`. AWG 3 profiles additionally require the
 header-protection key and `S3`/`S4`. Hook commands and executable `wg-quick`
-directives are rejected. The upstream endpoint must be an IPv4 address or
-hostname. If an enabled upstream is unavailable, its routing table contains a
+directives are rejected. The upstream endpoint may be an IPv4 address, a bracketed IPv6 address,
+or a hostname, followed by the UDP port. If an enabled upstream is unavailable, its routing table contains a
 `prohibit default`; matching traffic fails closed instead of escaping through
 the server's normal uplink.
 
@@ -224,8 +245,8 @@ connections, rather than distributing connections across the group.
 | Automatically return to a higher priority | Off | On or off |
 | HTTPS health-check URLs | Cloudflare trace and Google connectivity check | 1–3 HTTPS URLs |
 
-All candidates are checked concurrently. Each check probes all configured URLs
-with one shared timeout; any HTTPS 2xx response passes. TLS certificates are
+Candidates are checked concurrently. Each check tries the configured URLs in
+order under a shared timeout and stops at the first HTTPS 2xx response. TLS certificates are
 verified, redirects are rejected, and proxies are not used. IPv4 HTTPS and DNS
 probe sockets run inside that upstream's namespace and are bound to its interface
 and routing mark, so a broken tunnel cannot pass a check through the server's
