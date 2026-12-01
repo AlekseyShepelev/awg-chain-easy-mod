@@ -8,8 +8,8 @@
   <link rel="icon" href="/favicon.svg?v=20261118" type="image/svg+xml">
   <link rel="alternate icon" href="/favicon.ico?v=20261118" sizes="16x16 32x32 48x48">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=20261118">
-  <link rel="stylesheet" href="/styles.css?v=2.7.0">
-  <script defer src="/app.js?v=2.7.0"></script>
+  <link rel="stylesheet" href="/styles.css?v=2.7.1">
+  <script defer src="/app.js?v=2.7.1"></script>
 </head>
 <body>
   <header class="global-header">
@@ -383,7 +383,7 @@
       </div>
       <p id="rename-error" class="form-error" role="alert"></p>
 
-    <div class="confirmation-actions modal-footer"><button id="rename-connection" class="button secondary" type="button">Connection</button><button id="close-rename" class="button secondary" type="button">Cancel</button><button id="rename-save" class="button primary" type="submit">Save changes</button></div></form>
+    <div class="confirmation-actions modal-footer"><div class="client-settings-shortcuts"><button hidden id="rename-diagnostics" class="button secondary" type="button">Diagnostics</button><button id="rename-connection" class="button secondary" type="button">Connection</button></div><button id="close-rename" class="button secondary" type="button">Cancel</button><button id="rename-save" class="button primary" type="submit">Save</button></div></form>
   </dialog>
 
   <dialog id="config-dialog" class="dialog footer-dialog" aria-labelledby="config-title">
@@ -449,5 +449,29 @@
             <p id="failover-error" class="form-error" role="alert"></p>
 
           <div class="confirmation-actions modal-footer"><button id="close-failover" class="button secondary" type="button">Cancel</button><button class="button primary" type="submit">Save</button></div></form></dialog>
+  <dialog id="route-diagnostics" class="footer-dialog">
+    <div class="section-heading">
+      <h2>Route diagnostics</h2>
+      <button id="route-diagnostics-expand" class="button secondary compact" type="button" aria-pressed="false">Expand</button>
+    </div>
+    <p>New IPv4 connections for the selected client. DNS names are inferred when available.</p>
+    <p id="route-diagnostics-status" role="status"></p>
+    <div class="diagnostics-filters">
+      <input id="route-diagnostics-search" type="search" placeholder="Search diagnostics" aria-label="Search diagnostics" autocomplete="off">
+      <label class="diagnostics-domain-filter"><input id="route-diagnostics-domain-only" type="checkbox"><span>Only with a domain</span></label>
+      <label class="field"><span>Actual exit</span><select id="route-diagnostics-exit"></select></label>
+    </div>
+    <div class="table-wrap"><table><thead><tr><th>Time</th><th>Destination</th><th>Actual exit</th><th>Reason</th></tr></thead><tbody id="route-diagnostics-rows"></tbody></table></div>
+    <div class="modal-footer confirmation-actions">
+      <div class="diagnostics-file-actions">
+        <button id="route-diagnostics-export" class="button secondary" type="button" disabled>Export to file</button>
+        <button id="route-diagnostics-clear" class="button secondary" type="button">Clear diagnostics</button>
+      </div>
+      <button id="route-diagnostics-pause" class="button secondary" type="button" aria-pressed="false">Pause display</button>
+      <button id="route-diagnostics-start" class="button primary" type="button">Start for 15 minutes</button>
+      <button id="route-diagnostics-stop" class="button secondary" type="button">Stop</button>
+      <form method="dialog"><button class="button secondary">Close</button></form>
+    </div>
+  </dialog>
 </body>
 </html>

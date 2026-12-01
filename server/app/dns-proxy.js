@@ -138,6 +138,7 @@ function failureResponse(query) {
 class DnsPolicyProxy {
   constructor(routing, options = {}) {
     this.routing = routing;
+    this.onAnswer = options.onAnswer;
     this.limits = { ...LIMITS, ...options.limits };
     this.host = options.host ?? '0.0.0.0';
     this.port = options.port ?? 53;
@@ -230,6 +231,7 @@ class DnsPolicyProxy {
       if (!this.stopping && result.addresses.length) {
         const policy = this.routing.matchingDomainPolicy(result.domain);
         if (policy) await this.routing.addDnsAddresses(policy, result.addresses, result.ttl);
+        this.onAnswer?.(client, result);
       }
       return response;
     } finally {

@@ -539,21 +539,54 @@ class RoutingManager {
     if (result.status !== 0) throw new Error('Unable to apply direct client routing and pinned upstreams');
   }
 
+  diagnosticRule(match, code) {
+    return `        ip saddr @diagnostic_source ct mark 0 ${match ? match + ' ' : ''}add @diagnostic_reasons { ct id : ${code} }`;
+  }
+
+  diagnosticCapture(address) {
+    const target = `${NFT_FAMILY} ${NFT_TABLE}`;
+    const lines = [`flush set ${target} diagnostic_source`, `flush map ${target} diagnostic_reasons`];
+    if (address) {
+      if (ipv4ToNumber(address) === null) throw new Error('Invalid diagnostic address');
+      lines.push(`add element ${target} diagnostic_source { ${address} timeout 15m }`);
+    }
+    const result = this.applyNftScript(lines.join('\n') + '\n');
+    if (result.status !== 0) throw new Error('Unable to change route diagnostics');
+  }
+
+  diagnosticReasons() {
+    const result = tryRun('nft', ['-j', 'list', 'map', NFT_FAMILY, NFT_TABLE, 'diagnostic_reasons']);
+    if (result.status !== 0) throw new Error('Unable to read routing decisions');
+    return JSON.parse(result.stdout).nftables.find(item => item.map)?.map.elem || [];
+  }
+
+  diagnosticPolicyCode(policy) {
+    this.diagnosticPolicyLabels ??= new Map();
+    const key = JSON.stringify([policy.id, policy.name]);
+    if (!this.diagnosticPolicyLabels.has(key)) {
+      this.diagnosticPolicyLabels.set(key, { code: 100 + this.diagnosticPolicyLabels.size, name: policy.name });
+    }
+    return this.diagnosticPolicyLabels.get(key).code;
+  }
+
   nftScript(defaultMark = routeMark(this.effectiveDefaultRoute(), this.state)) {
     const activePolicies = Object.values(this.state.policies).filter((item) => item.enabled).sort((a, b) => a.priority - b.priority || a.name.localeCompare(b.name));
     const system = this.systemDirectNetworks();
     const clientSets = this.clientSourceSets();
     const clientDeclarations = Object.entries(clientSets).map(([name, values]) =>
       `    set ${name} { type ipv4_addr;${values.length ? ` elements = { ${values.join(', ')} };` : ''} }`).join('\n');
+    const decision = (match, mark, code) =>
+      this.diagnosticRule(match, code) + '\n' +
+      `        ${match ? match + ' ' : ''}meta mark set ${mark} ct mark set meta mark return`;
     const clientClassification = [
-      `        ip saddr @blocked_clients_v4 meta mark set ${BLOCK_MARK} ct mark set meta mark return`,
-      ...Array.from({ length: MAX_UPSTREAMS }, (_, slot) => `        ip saddr @client_upstream_${slot} meta mark set 0x${(0x201 + slot).toString(16)} ct mark set meta mark return`),
+      decision("ip saddr @blocked_clients_v4", BLOCK_MARK, 1),
+      ...Array.from({ length: MAX_UPSTREAMS }, (_, slot) => decision(`ip saddr @client_upstream_${slot}`, `0x${(0x201 + slot).toString(16)}`, 2)),
     ].join('\n');
     const pinnedFallback = Array.from({ length: MAX_UPSTREAMS }, (_, slot) =>
-      `        ip saddr @policy_client_upstream_${slot} meta mark set 0x${(0x201 + slot).toString(16)} ct mark set meta mark return`).join('\n');
+      decision(`ip saddr @policy_client_upstream_${slot}`, `0x${(0x201 + slot).toString(16)}`, 2)).join('\n');
     if (ipv4ToNumber(this.dnsUpstream) === null) throw new Error('DNS upstream must be IPv4');
     const declarations = activePolicies.map((policy) => `    ${this.policyNftSet(policy)}`).join('\n');
-    const classification = activePolicies.map((policy) => `        ip daddr @${policySetName(policy)} meta mark set ${routeMark(policy.route, this.state)} ct mark set meta mark return`).join('\n');
+    const classification = activePolicies.map((policy) => decision(`ip daddr @${policySetName(policy)}`, routeMark(policy.route, this.state), this.diagnosticPolicyCode(policy))).join('\n');
     const upstreamNat = Object.values(this.state.upstreams).flatMap((upstream) => {
       const network = this.runtime.get(upstream.id)?.network;
       return network ? this.downstreamNetworks.map((source) => `        ip saddr ${source} oifname ${shellNftString(network.device)} snat ip to ${network.transit.router}`) : [];
@@ -575,19 +608,21 @@ class RoutingManager {
     ]).join('\n');
     return `flush table ${NFT_FAMILY} ${NFT_TABLE}\n` +
       `table ${NFT_FAMILY} ${NFT_TABLE} {\n` +
+      `    set diagnostic_source { type ipv4_addr; flags timeout; }\n` +
+      `    map diagnostic_reasons { typeof ct id : ct mark; flags dynamic,timeout; timeout 15s; size 4096; }\n` +
       `    set system_direct_v4 { type ipv4_addr; flags interval; elements = { ${system.join(', ')} }; }\n` +
       `${clientDeclarations}\n` +
       `${declarations ? `${declarations}\n` : ''}` +
       `    chain classify {\n` +
       `        type filter hook prerouting priority -150; policy accept;\n` +
       `        ${inboundFilter} return\n` +
-      `        ip saddr @direct_clients_v4 meta mark set ${DIRECT_MARK} ct mark set meta mark return\n` +
+      `${decision("ip saddr @direct_clients_v4", DIRECT_MARK, 3)}\n` +
       `${clientClassification}\n` +
       `        meta mark set ct mark\n` +
       `        ct mark != 0 return\n` +
       `        ip saddr @policy_pinned_clients_v4 jump pinned_policy\n` +
       `        ct mark != 0 return\n` +
-      `        ip daddr @system_direct_v4 meta mark set ${DIRECT_MARK} ct mark set meta mark return\n` +
+      `${decision("ip daddr @system_direct_v4", DIRECT_MARK, 4)}\n` +
       `        jump policy_gate\n` +
       `        ct mark != 0 return\n` +
       `        jump default_route\n` +
@@ -600,6 +635,7 @@ class RoutingManager {
       `    chain policy_gate { ${this.state.policiesEnabled !== false ? 'jump policy_routes;' : ''} }\n` +
       `    chain policy_routes {\n${classification ? `${classification}\n` : ''}    }\n` +
       `    chain default_route {\n` +
+      `${this.diagnosticRule("", this.state.failover?.enabled ? 5 : 6)}\n` +
       `        meta mark set ${defaultMark} ct mark set meta mark\n` +
       `    }\n` +
       `    chain enforce {\n` +
@@ -755,18 +791,19 @@ class RoutingManager {
   applyDefaultRoute() {
     const route = this.effectiveDefaultRoute();
     const mark = routeMark(route, this.state);
-    if (mark === this.appliedDefaultMark) {
+    if (mark === this.appliedDefaultMark && this.appliedDefaultFailover === Boolean(this.state.failover?.enabled)) {
       this.recordAppliedDefault(route, mark);
       return;
     }
     // Priority edits and switches preserve learned DNS sets and connection marks.
-    const result = this.applyNftScript(`flush chain ${NFT_FAMILY} ${NFT_TABLE} default_route\nadd rule ${NFT_FAMILY} ${NFT_TABLE} default_route meta mark set ${mark} ct mark set meta mark\n`);
+    const result = this.applyNftScript(`flush chain ${NFT_FAMILY} ${NFT_TABLE} default_route\nadd rule ${NFT_FAMILY} ${NFT_TABLE} default_route ${this.diagnosticRule("", this.state.failover?.enabled ? 5 : 6).trim()}\nadd rule ${NFT_FAMILY} ${NFT_TABLE} default_route meta mark set ${mark} ct mark set meta mark\n`);
     if (result.status !== 0) throw new Error('Unable to update the default route');
     this.recordAppliedDefault(route, mark);
   }
 
   recordAppliedDefault(route, mark) {
     this.appliedDefaultMark = mark;
+    this.appliedDefaultFailover = Boolean(this.state.failover?.enabled);
     this.appliedDefaultRoute = mark === BLOCK_MARK ? { type: 'blocked' } : { ...route };
     this.appliedFailoverSelection = this.failover?.selectedId || null;
   }

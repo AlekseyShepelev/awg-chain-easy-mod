@@ -1,5 +1,12 @@
 [
   [
+    "2.7.1",
+    [
+      "Route diagnostics for every enabled client profile, with the selected exit and the routing decision.",
+      "Search, domain and exit filters, display pause, and JSON export for up to 500 records."
+    ]
+  ],
+  [
     "2.7",
     [
       "Status dashboard with incoming VPN, failover order, client totals by protocol, routing rules and DNS proxy.",

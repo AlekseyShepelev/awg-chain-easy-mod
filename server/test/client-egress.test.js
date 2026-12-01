@@ -40,7 +40,7 @@ test('policy-enabled pinned clients use the DNS proxy and have their own fallbac
   assert.deepEqual(sets.policy_pinned_clients_v4, ['10.8.3.2']);
   assert.deepEqual(sets.policy_client_upstream_0, ['10.8.3.2']);
   assert.deepEqual(sets.client_upstream_0, []);
-  assert.match(r.nftScript(), /chain pinned_policy \{\s+jump policy_gate\s+ct mark != 0 return\s+ip saddr @policy_client_upstream_0 meta mark set 0x201/);
+  assert.match(r.nftScript(), /chain pinned_policy \{\s+jump policy_gate\s+ct mark != 0 return\s+ip saddr @diagnostic_source ct mark 0 ip saddr @policy_client_upstream_0 add @diagnostic_reasons \{ ct id : 2 \}\s+ip saddr @policy_client_upstream_0 meta mark set 0x201/);
   r.state.policiesEnabled = false;
   assert.match(r.nftScript(), /chain policy_gate \{  \}/);
 });

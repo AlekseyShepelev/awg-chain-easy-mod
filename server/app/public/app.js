@@ -126,6 +126,20 @@
     'Selected client upstream does not exist': 'Выбранный туннель клиента не существует', 'Client protocol cannot be changed': 'Протокол существующего клиента изменить нельзя',
     'Upstream is assigned to a client': 'Туннель назначен клиенту; сначала измените его режим',
     'Unable to apply failover routing; another check will retry.': 'Не удалось применить резервный маршрут; следующая проверка повторит попытку.', 'Online': 'Онлайн', 'Delete upstream': 'Удалить туннель', 'Delete routing policy': 'Удалить правило', 'Enable routing policies': 'Включить правила', 'Disable routing policies': 'Выключить правила', 'Routing policies are enabled': 'Правила маршрутизации включены', 'Routing policies are disabled': 'Правила маршрутизации выключены', 'Switching policies may interrupt automatic-mode client connections. Individual rule settings are preserved.': 'Переключение может прервать соединения клиентов в автоматическом режиме. Индивидуальные настройки правил сохраняются.', 'Clients': 'Клиенты', 'Routing': 'Маршрутизация', 'Sign out': 'Выйти',
+    'Expand': 'Развернуть', 'Restore size': 'Свернуть',
+    'Export to file': 'Выгрузить в файл', 'Pause display': 'Пауза', 'Resume display': 'Продолжить',
+    'Only with a domain': 'Только с доменом', 'All exits': 'Все направления',
+    'Diagnostics': 'Диагностика', 'Clear diagnostics': 'Очистить', 'Actual exit': 'Фактический выход', 'Reason': 'Причина',
+    'Reason not recorded': 'Причина не зафиксирована', 'Client blocked': 'Трафик клиента заблокирован',
+    'Pinned tunnel': 'Закреплённый туннель', 'Direct client mode': 'Прямой режим клиента',
+    'System direct route': 'Системный прямой маршрут', 'Rule: {name}': 'Правило «{name}»',
+    'New IPv4 connections for the selected client. DNS names are inferred when available.': 'Новые IPv4-соединения выбранного клиента. Домен показывается, если его удалось сопоставить с DNS.',
+    'Search diagnostics': 'Поиск по таблице', 'No matching connections': 'Совпадений нет',
+    'Route diagnostics': 'Диагностика маршрута',
+    'New IPv4 connections for Keenetic. DNS names are inferred when available.': 'Новые IPv4-соединения Keenetic. Домены сопоставляются с DNS-запросами, когда это возможно.',
+    'Start for 15 minutes': 'Начать на 15 минут', 'Stop': 'Остановить', 'Time': 'Время',
+    'Recording until {time}': 'Запись до {time}', 'Results available until {time}': 'Результаты доступны до {time}',
+    'Could not read connection data.': 'Не удалось прочитать данные соединений.',
     'Menu': 'Меню', 'Connection endpoints': 'Адреса подключения', 'Failover order': 'Порядок резервирования', 'Incoming VPN': 'Входящий VPN', 'Total profiles': 'Всего', 'Primary navigation': 'Основная навигация', 'Interface language': 'Язык интерфейса',
     'Administrator sign in': 'Вход администратора', 'Use the password configured for this server.': 'Введите пароль, настроенный для этого сервера.',
     'Password': 'Пароль', 'Sign in': 'Войти', 'New client': 'Новый клиент',
@@ -1075,6 +1089,7 @@ let originalClientEdit = null;
 
 function openRenameClient(client, field = 'name') {
   renamingClientId = client.id;
+  document.getElementById('rename-diagnostics').hidden = !client.enabled;
   elements['rename-name'].value = client.name;
   const divider = client.address.lastIndexOf('.') + 1;
   document.querySelector('#rename-address-prefix').textContent = client.address.slice(0, divider);
@@ -1812,6 +1827,188 @@ for (const [select, hint] of [['client-route', 'client-route-hint'], ['rename-ro
     if (select === 'rename-route') updateClientRulesWarning();
   });
 }
+
+const diagnosticsDialog = document.getElementById('route-diagnostics');
+const diagnosticsExpand = document.getElementById('route-diagnostics-expand');
+function setDiagnosticsExpanded(expanded) {
+  diagnosticsDialog.classList.toggle('diagnostics-expanded', expanded);
+  diagnosticsExpand.setAttribute('aria-pressed', String(expanded));
+  text(diagnosticsExpand, expanded ? 'Restore size' : 'Expand');
+}
+diagnosticsExpand.addEventListener('click', () =>
+  setDiagnosticsExpanded(diagnosticsExpand.getAttribute('aria-pressed') !== 'true'));
+diagnosticsDialog.addEventListener('close', () => setDiagnosticsExpanded(false));
+const diagnosticsStatus = document.getElementById('route-diagnostics-status');
+const diagnosticsStart = document.getElementById('route-diagnostics-start');
+const diagnosticsStop = document.getElementById('route-diagnostics-stop');
+let diagnosticsClient;
+let diagnosticsTimer;
+let diagnosticsPending = false;
+
+const diagnosticsSearch = document.getElementById('route-diagnostics-search');
+const diagnosticsBody = document.getElementById('route-diagnostics-rows');
+const diagnosticsDomainOnly = document.getElementById('route-diagnostics-domain-only');
+const diagnosticsExit = document.getElementById('route-diagnostics-exit');
+const diagnosticsExport = document.getElementById('route-diagnostics-export');
+const diagnosticsPause = document.getElementById('route-diagnostics-pause');
+let diagnosticsRows = [];
+let diagnosticsSnapshot = null;
+
+function diagnosticsDisplayedRows() {
+  return diagnosticsSnapshot ?? diagnosticsRows;
+}
+
+function setDiagnosticsPaused(paused) {
+  diagnosticsSnapshot = paused ? diagnosticsRows : null;
+  diagnosticsPause.setAttribute('aria-pressed', String(paused));
+  diagnosticsPause.classList.toggle('primary', paused);
+  diagnosticsPause.classList.toggle('secondary', !paused);
+  text(diagnosticsPause, paused ? 'Resume display' : 'Pause display');
+  updateDiagnosticsExitOptions();
+  renderDiagnosticsRows();
+}
+
+diagnosticsPause.addEventListener('click', () => setDiagnosticsPaused(diagnosticsSnapshot === null));
+
+diagnosticsExport.addEventListener('click', () => {
+  if (!diagnosticsRows.length) return;
+  const exportedAt = new Date().toISOString();
+  const clientName = lastData?.clients.find(client => client.id === diagnosticsClient)?.name || null;
+  const entries = diagnosticsRows.map(row => ({
+    time: new Date(row.time).toISOString(),
+    domain: row.domain ?? null,
+    ip: row.ip,
+    port: Number(row.port),
+    output: row.output,
+    tunnel: row.tunnel ?? null,
+    actualExit: diagnosticsExitLabel(row.output, row.tunnel),
+    reasonCode: row.reason ?? null,
+    reason: diagnosticsReasonLabel(row),
+    policy: row.policy ?? null,
+  }));
+  const payload = { schemaVersion: 1, exportedAt, clientName, entries };
+  const url = URL.createObjectURL(new Blob([JSON.stringify(payload, null, 2) + '\n'], { type: 'application/json' }));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = 'route-diagnostics-' + exportedAt.replace(/[:.]/g, '-') + '.json';
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+});
+
+function diagnosticsExitLabel(output, tunnel) {
+  return output === 'direct' ? directRouteLabel()
+    : tunnel || t(output === 'blocked' ? 'Blocked' : 'Unknown');
+}
+
+function updateDiagnosticsExitOptions() {
+  const selected = diagnosticsExit.value;
+  const names = new Set([
+    ...(lastData?.routing.upstreams || []).map(tunnel => tunnel.name),
+    ...diagnosticsDisplayedRows().map(row => row.tunnel).filter(Boolean)
+  ]);
+  const options = [
+    new Option(t('All exits'), ''),
+    ...['direct', 'blocked', 'unknown'].map(output => new Option(diagnosticsExitLabel(output), output)),
+    ...[...names].map(name => new Option(name, 'tunnel:' + name))
+  ];
+  diagnosticsExit.replaceChildren(...options);
+  if (options.some(option => option.value === selected)) diagnosticsExit.value = selected;
+}
+
+function diagnosticsReasonLabel(row) {
+  const reasons = ['Reason not recorded', 'Client blocked', 'Pinned tunnel', 'Direct client mode',
+    'System direct route', 'Automatic failover', 'Fixed route'];
+  return row.policy ? t('Rule: {name}', { name: row.policy }) : t(reasons[row.reason] || reasons[0]);
+}
+
+function renderDiagnosticsRows() {
+  const query = diagnosticsSearch.value.trim().toLocaleLowerCase(I18N.locale);
+  const exit = diagnosticsExit.value;
+  const domainOnly = diagnosticsDomainOnly.checked;
+  const rows = [...diagnosticsDisplayedRows()].reverse().flatMap(row => {
+    if (domainOnly && !row.domain) return [];
+    const key = row.output === 'tunnel' ? 'tunnel:' + row.tunnel : row.output;
+    if (exit && key !== exit) return [];
+    const time = new Date(row.time).toLocaleTimeString(I18N.locale);
+    const destination = (row.domain ? row.domain + ' · ' : '') + row.ip + ':' + row.port;
+    const route = diagnosticsExitLabel(row.output, row.tunnel);
+    const reason = diagnosticsReasonLabel(row);
+    if (![time, destination, route, reason].some(value => value.toLocaleLowerCase(I18N.locale).includes(query))) return [];
+    const tr = document.createElement('tr');
+    const target = cell('Destination', destination);
+    if (row.domain && /^[a-z0-9-]+(?:\.[a-z0-9-]+)+$/i.test(row.domain)) {
+      const link = document.createElement('a');
+      link.href = 'https://' + row.domain + '/';
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      link.textContent = row.domain;
+      target.replaceChildren(link, ' · ' + row.ip + ':' + row.port);
+    }
+    tr.append(cell('Time', time), target, cell('Actual exit', route), cell('Reason', reason));
+    return [tr];
+  });
+  if ((query || exit || domainOnly) && !rows.length) {
+    const row = document.createElement('tr');
+    const message = cell('', t('No matching connections'));
+    message.colSpan = 4;
+    row.append(message);
+    rows.push(row);
+  }
+  diagnosticsBody.replaceChildren(...rows);
+}
+
+diagnosticsSearch.addEventListener('input', renderDiagnosticsRows);
+diagnosticsDomainOnly.addEventListener('change', renderDiagnosticsRows);
+diagnosticsExit.addEventListener('change', renderDiagnosticsRows);
+
+async function refreshDiagnostics(method = 'GET') {
+  if (diagnosticsPending) {
+    if (method !== 'GET' && diagnosticsDialog.open) setTimeout(() => refreshDiagnostics(method), 150);
+    return;
+  }
+  diagnosticsPending = true;
+  try {
+    const data = await request(`/api/wireguard/client/${diagnosticsClient}/route-diagnostics`, { method });
+    const expiry = new Date(data.expires).toLocaleTimeString(I18N.locale);
+    text(diagnosticsStatus, data.error ? 'Could not read connection data.'
+      : data.active ? 'Recording until {time}' : data.expires ? 'Results available until {time}' : '', { time: expiry });
+    diagnosticsStart.disabled = data.active;
+    diagnosticsStop.disabled = !data.active;
+    diagnosticsRows = data.rows;
+    diagnosticsExport.disabled = diagnosticsRows.length === 0;
+    if (diagnosticsSnapshot === null || method === 'PATCH' || method === 'POST' || !data.expires) {
+      if (diagnosticsSnapshot !== null) diagnosticsSnapshot = diagnosticsRows;
+      updateDiagnosticsExitOptions();
+      renderDiagnosticsRows();
+    }
+  } catch (error) {
+    text(diagnosticsStatus, error.message);
+  } finally {
+    diagnosticsPending = false;
+  }
+}
+
+document.getElementById('rename-diagnostics').addEventListener('click', () => {
+  diagnosticsClient = renamingClientId;
+  diagnosticsSearch.value = '';
+  diagnosticsDomainOnly.checked = false;
+  diagnosticsExit.value = '';
+  diagnosticsRows = [];
+  diagnosticsExport.disabled = true;
+  setDiagnosticsPaused(false);
+  diagnosticsDialog.showModal();
+  refreshDiagnostics();
+  diagnosticsTimer = setInterval(refreshDiagnostics, 2000);
+});
+diagnosticsDialog.addEventListener('close', () => {
+  clearInterval(diagnosticsTimer);
+  diagnosticsRows = [];
+  diagnosticsSnapshot = null;
+  diagnosticsBody.replaceChildren();
+});
+diagnosticsStart.addEventListener('click', () => refreshDiagnostics('POST'));
+document.getElementById('route-diagnostics-clear').addEventListener('click', () => refreshDiagnostics('PATCH'));
+diagnosticsStop.addEventListener('click', () => refreshDiagnostics('DELETE'));
 
 document.getElementById('rename-connection').addEventListener('click', () => {
   const client = lastData?.clients.find(item => item.id === renamingClientId);

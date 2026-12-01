@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const fsp = require('node:fs/promises');
 const http = require('node:http');
 const path = require('node:path');
-const { spawnSync } = require('node:child_process');
+const { execFile, spawnSync } = require('node:child_process');
 const { RoutingManager, DnsPolicyProxy } = require('./routing');
 const { ClientStatistics, runtimeGeneration } = require('./client-statistics');
 const { portRange, reverseInitiation, peerConnectionLines, clientOnlinePeriod } = require('./connections');
@@ -554,6 +554,8 @@ async function resetClientStatistics(id = null) {
   });
 }
 
+const diagnostics = new (require('./route-diagnostics').RouteDiagnostics)(execFile, () => routing, id => state.clients[id]);
+
 async function api(request, response, url) {
   if (url.pathname === '/api/health') {
     const tunnels = {};
@@ -796,10 +798,18 @@ async function api(request, response, url) {
     throw Object.assign(new Error('Method not allowed'), { status: 405 });
   }
 
-  const match = url.pathname.match(/^\/api\/wireguard\/client\/([0-9a-f-]+)(?:\/(configuration|configuration\.vpn|qrcode\.svg|qrcode\.vpn\.svg|qrcode\.amnezia|enable|disable|connection|statistics\/reset))?$/i);
+  const match = url.pathname.match(/^\/api\/wireguard\/client\/([0-9a-f-]+)(?:\/(configuration|configuration\.vpn|qrcode\.svg|qrcode\.vpn\.svg|qrcode\.amnezia|enable|disable|connection|route-diagnostics|statistics\/reset))?$/i);
   if (!match) throw Object.assign(new Error('Not found'), { status: 404 });
   const client = clientById(match[1]);
   const action = match[2];
+  if (action === 'route-diagnostics') {
+    if (request.method === 'POST' && !client.enabled) throw Object.assign(new Error('Client is disabled'), { status: 409 });
+    if (request.method === 'POST') diagnostics.start(match[1], client.address);
+    else if (request.method === 'DELETE') diagnostics.stop(match[1]);
+    else if (request.method === 'PATCH') diagnostics.clear(match[1]);
+    else if (request.method !== 'GET') throw Object.assign(new Error('Method not allowed'), { status: 405 });
+    return send(response, 200, diagnostics.view(match[1]));
+  }
     if (request.method === 'POST' && action === 'statistics/reset') {
       const body = await readJson(request, 4096);
       if (body.confirm !== true) throw Object.assign(new Error('Statistics reset confirmation is required'), { status: 400 });
@@ -980,7 +990,7 @@ async function main() {
   observeStatistics();
   statisticsTimer = setInterval(observeStatistics, 5000);
   statisticsTimer.unref();
-  dnsProxy = new DnsPolicyProxy(routing);
+  dnsProxy = new DnsPolicyProxy(routing, { onAnswer: (client, result) => diagnostics.learn(client, result) });
   await dnsProxy.start();
   const server = http.createServer({ requestTimeout: 10000, headersTimeout: 10000, keepAliveTimeout: 5000 }, handle);
   server.maxConnections = 128;
