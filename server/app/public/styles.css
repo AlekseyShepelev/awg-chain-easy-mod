@@ -577,7 +577,7 @@ dialog#failover-settings { margin: auto; }
   .nav-button { white-space: nowrap; }
 }
 
-.client-panel-access-badge { display: block; margin-top: var(--space-1); }
+.client-access-badges { display: flex; flex-wrap: wrap; gap: var(--space-1); margin-top: var(--space-1); }
 .client-settings-dialog { width: min(570px, calc(100% - 24px)); }
 .client-settings-dialog .stack-form { gap: var(--space-2); margin-top: var(--space-3); }
 .client-settings-dialog p { margin: 0; }
@@ -862,8 +862,8 @@ dialog#failover-settings { margin: auto; }
   #route-diagnostics tr { display: table-row; }
   #route-diagnostics td { display: table-cell; overflow-wrap: anywhere; }
   #route-diagnostics td::before { display: none; }
-  #route-diagnostics th:first-child { width: 20%; }
-  #route-diagnostics th:nth-child(2) { width: 31%; }
+  #route-diagnostics th:first-child { width: 16%; }
+  #route-diagnostics th:nth-child(2) { width: 21%; }
 }
 
 .diagnostics-file-actions {
@@ -890,3 +890,92 @@ dialog#failover-settings { margin: auto; }
   .diagnostics-filters { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   #route-diagnostics-search { grid-column: 1 / -1; }
 }
+
+#adguard-settings-form input[type="checkbox"] { width: auto; min-height: 0; }
+
+.overview-directions { margin-top: var(--space-3); padding-top: var(--space-2); border-top: 1px solid var(--color-line); }
+.overview-direction-heading, #overview-direction-facts { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px var(--space-3); }
+.overview-direction-heading { color: var(--color-text-muted); font-size: 13px; }
+#overview-direction-facts { margin: 4px 0 0; font-size: 14px; }
+#overview-direction-facts dt { overflow-wrap: anywhere; }
+#overview-direction-facts dd { margin: 0; font-weight: 650; font-variant-numeric: tabular-nums; text-align: end; }
+
+.dns-config-grid {
+  display: grid;
+  grid-template-areas: "mode" "standard";
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+}
+.dns-config-grid.has-adguard {
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  grid-template-areas: "mode mode" "standard adguard";
+}
+.dns-integration-form { display: contents; }
+.dns-config-mode { grid-area: mode; display: grid; gap: var(--space-2); }
+.dns-config-mode p, .dns-settings-card p { margin: 0; }
+.dns-integration-toggle, .dns-default-field, .dns-config-save {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.dns-integration-toggle input { width: auto; margin: 0; }
+.dns-settings-card {
+  min-width: 0;
+  display: grid;
+  align-content: start;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid var(--color-border-control);
+  border-radius: var(--radius-control);
+}
+.dns-config [hidden] { display: none; }
+.dns-settings-card h3 { margin: 0; }
+.dns-standard-card { grid-area: standard; }
+.dns-adguard-card { grid-area: adguard; }
+.dns-adguard-card > .button { justify-self: start; }
+.dns-connection-details summary { cursor: pointer; }
+.dns-connection-details[open] > :is(p, .stack-form) { margin-top: var(--space-2); }
+@media (max-width: 1120px) {
+  .dns-config-grid.has-adguard {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "mode" "standard" "adguard";
+  }
+}
+
+.dns-config-heading { margin: 0; }
+.dns-adguard-card > .button { justify-self: stretch; text-align: center; }
+.dns-config-mode [role="status"]:empty { display: none; }
+.dns-standard-card .settings-actions { justify-content: flex-start; }
+@media (max-width: 460px) {
+  .dns-default-field .segmented-switch { flex-wrap: wrap; }
+}
+
+.dns-standard-actions {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.dns-adguard-card .dns-default-field { align-items: flex-start; flex-direction: column; }
+.dns-adguard-card .segmented-switch { max-width: 100%; flex-wrap: wrap; }
+.settings-section-heading p { margin-bottom: 0; }
+
+.dns-adguard-card .dns-default-field .segmented-switch { width: 100%; }
+.dns-adguard-card .dns-default-field .button { flex: 1 1 0; white-space: normal; }
+
+.dns-adguard-title { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+
+.dns-adguard-card { display: flex; flex-direction: column; }
+.dns-adguard-title { justify-content: space-between; }
+.dns-adguard-card > :last-child { margin-top: auto; }
+
+.adguard-connection-actions { justify-content: space-between; }
+
+.overview-dns-body, .overview-dns-filter { display: grid; justify-items: start; gap: var(--space-2); }
+.overview-dns-body p { margin: 0; }
+.overview-dns-primary { font-weight: 650; }
+.overview-dns-filter { width: 100%; }
+.overview-dns-divider { border-top: 1px solid var(--color-line); padding-top: var(--space-2); }
+.overview-dns-warning { color: var(--color-warning); }

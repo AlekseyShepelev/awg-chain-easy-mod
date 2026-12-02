@@ -4,6 +4,8 @@ const crypto = require('node:crypto');
 const fs = require('node:fs');
 const fsp = require('node:fs/promises');
 const http = require('node:http');
+const { isIP } = require('node:net');
+const { createAdGuardProxy } = require('./adguard-web-proxy');
 const path = require('node:path');
 const { execFile, spawnSync } = require('node:child_process');
 const { RoutingManager, DnsPolicyProxy } = require('./routing');
@@ -430,6 +432,8 @@ function publicClients() {
       address: client.address,
       enabled: client.enabled,
       panelAccess: client.panelAccess === true,
+      dnsFilter: client.dnsFilter || 'default',
+      dnsFilterActive: usesAdGuard(client),
       egress: client.egress || 'default',
       upstreamId: client.egress === 'upstream' ? client.upstreamId : null,
       useRoutingPolicies: !client.egress || client.egress === 'default' || (client.egress === 'upstream' && client.useRoutingPolicies === true),
@@ -443,6 +447,7 @@ function publicClients() {
       runtimeLatestHandshakeAt: stats.get(client.publicKey)?.latestHandshakeAt || null,
       latestHandshakeAt: stats.get(client.publicKey)?.latestHandshakeAt || null,
       ...(clientStatistics ? clientStatistics.values(client) : {}),
+      trafficResetAt: clientStatistics?.values(client)?.trafficResetAt || client.initialTrafficResetAt || null,
     }))
     .sort((a, b) => a.address.localeCompare(b.address, undefined, { numeric: true }));
 }
@@ -626,32 +631,105 @@ async function api(request, response, url) {
     return send(response, 200, { ...info, amneziawgVersion });
   }
   if (url.pathname === '/api/settings' && request.method === 'GET') return send(response, 200, guiSettings.value);
+  if (url.pathname === '/api/settings/panel-port' && request.method === 'GET') {
+    const file = path.join(DATA_DIR, 'panel-port-result.json');
+    try { return send(response, 200, JSON.parse(await fsp.readFile(file, 'utf8'))); }
+    catch (error) {
+      if (error.code === 'ENOENT') return send(response, 200, null);
+      throw error;
+    }
+  }
+  if (url.pathname === '/api/settings/panel-port' && request.method === 'POST') {
+    if (!panelPortApplyEnabled) throw Object.assign(new Error('Automatic port changes are unavailable'), { status: 503 });
+    const body = await readJson(request, 1024);
+    if (body?.confirm !== true) throw Object.assign(new Error('Port change confirmation is required'), { status: 400 });
+    const { panelWebPort: port } = guiSettings.next({ panelWebPort: body.port });
+    const adGuard = adGuardConfig();
+    if (port === adGuardPort || (adGuard.enabled && adGuard.mode === 'local' && port === adGuard.localPort)) {
+      throw Object.assign(new Error('Panel and AdGuard Home ports must be different'), { status: 400 });
+    }
+    if (port === settings.uiPort) return send(response, 200, { queued: false });
+    try {
+      await fsp.writeFile(path.join(DATA_DIR, 'panel-port-request.json'), JSON.stringify({ port, previous: settings.uiPort }), { flag: 'wx', mode: 0o600 });
+    } catch (error) {
+      if (error.code === 'EEXIST') throw Object.assign(new Error('A panel port change is already pending'), { status: 409 });
+      throw error;
+    }
+    return send(response, 202, { queued: true });
+  }
   if (url.pathname === '/api/settings' && request.method === 'PUT') {
     const patch = await readJson(request, 8192);
     await routing.enqueue(async () => {
+      if (patch?.adGuard && typeof patch.adGuard === 'object' && !Array.isArray(patch.adGuard)) {
+        const keys = ['enabled', 'mode', 'localPort', 'externalHost', 'externalPort', 'defaultForClients'];
+        if (Object.keys(patch.adGuard).some(key => !keys.includes(key))) {
+          throw Object.assign(new Error('Invalid AdGuard Home settings'), { status: 400 });
+        }
+        patch.adGuard = { ...adGuardConfig(), ...patch.adGuard };
+      }
       const next = guiSettings.next(patch);
       const previous = guiSettings.value;
+      const desiredPanelPort = next.panelWebPort ?? settings.uiPort;
+      const desiredAdGuard = next.adGuard ?? adGuardConfig();
+      if (desiredAdGuard?.enabled && desiredAdGuard.mode === 'local' && desiredAdGuard.localPort === desiredPanelPort) {
+        throw Object.assign(new Error('Panel and AdGuard Home ports must be different'), { status: 400 });
+      }
       const changedPrimary = next.dnsUpstreams[0] !== previous.dnsUpstreams[0];
+      const affected = Object.values(state.clients).filter(c => c.enabled &&
+        usesAdGuard(c, adGuardConfig(previous)) !== usesAdGuard(c, desiredAdGuard));
+      if (affected.some(c => usesAdGuard(c, desiredAdGuard)) && !fs.existsSync(adGuardDnsSocket)) {
+        throw Object.assign(new Error('AdGuard DNS socket is unavailable'), { status: 400 });
+      }
       const selfAddresses = Object.keys(PROTOCOLS).map(p => serverFor(state, p).address);
       if (next.dnsUpstreams.some(ip => selfAddresses.includes(ip))) throw Object.assign(new Error('DNS server cannot point to this VPN DNS proxy'), { status: 400 });
+      let nextProxy;
+      const previousAdGuard = adGuardConfig(previous);
+      const webListenerChanged = desiredAdGuard.localPort !== previousAdGuard.localPort ||
+        !previousAdGuard.enabled || previousAdGuard.mode !== 'local';
+      if (patch.adGuard && adGuardSocket && desiredAdGuard.enabled && webListenerChanged &&
+          desiredAdGuard.mode === 'local' && desiredAdGuard.localPort !== adGuardPort) {
+        try { nextProxy = await openAdGuardWebProxy(desiredAdGuard.localPort); }
+        catch (_) { throw Object.assign(new Error('Unable to open the AdGuard Home web port'), { status: 400 }); }
+      }
       try {
         routing.dnsUpstream = next.dnsUpstreams[0];
         routing.dnsUpstreams = next.dnsUpstreams;
-        if (changedPrimary) await routing.reconcile();
         guiSettings.save(next);
+        if (changedPrimary) await routing.reconcile();
+        else if (affected.length) await routing.syncDirectClients();
       } catch (error) {
+        nextProxy?.proxy.close();
         routing.dnsUpstream = previous.dnsUpstreams[0];
         routing.dnsUpstreams = previous.dnsUpstreams;
+        if (guiSettings.value !== previous) guiSettings.save(previous);
         if (changedPrimary) await routing.reconcile();
+        else if (affected.length) await routing.syncDirectClients();
         throw error;
       }
-      if (changedPrimary) {
-        for (const c of Object.values(state.clients).filter(c => c.enabled && c.egress === 'upstream')) {
+      if (nextProxy) setAdGuardWebProxy(nextProxy);
+      if (changedPrimary || affected.length) {
+        const clients = new Set(affected);
+        if (changedPrimary) {
+          for (const c of Object.values(state.clients)) if (c.enabled && c.egress === 'upstream') clients.add(c);
+        }
+        for (const c of clients) {
           for (const protocol of ['udp', 'tcp']) spawnSync('conntrack', ['-D', '-f', 'ipv4', '-s', c.address, '-p', protocol, '--dport', '53'], { encoding: 'utf8' });
         }
       }
     });
     return send(response, 200, guiSettings.value);
+  }
+  if (url.pathname === '/api/settings/adguard/check' && request.method === 'POST') {
+    const query = Buffer.from('123401000001000000000000076578616d706c6503636f6d0000010001', 'hex');
+    let available = false;
+    if (fs.existsSync(adGuardDnsSocket)) {
+      try {
+        if (dnsProxy.adGuardSocket) await dnsProxy.forwardAdGuard(query, 'awg-health');
+        else await dnsProxy.forward(query, 'tcp', undefined, adGuardDnsSocket);
+        available = true;
+      } catch (_) { /* A stopped or unreachable instance is unavailable. */ }
+    }
+    return send(response, 200, { available });
   }
   if (url.pathname === '/api/settings/dns/test' && request.method === 'POST') {
     const { servers } = await readJson(request, 4096);
@@ -680,6 +758,13 @@ async function api(request, response, url) {
       endpoints: Object.fromEntries(Object.keys(PROTOCOLS).map((protocol) => [protocol, endpoint(protocol)])),
       addresses: Object.fromEntries(Object.keys(PROTOCOLS).map((protocol) => [protocol, `${serverFor(state, protocol).address}/24`])),
       panelClientId: panelClients.get(panelSource(request.socket.remoteAddress)) || null,
+      adGuardUrl: panelClients.has(panelSource(request.socket.remoteAddress)) ? adGuardWebUrl() : null,
+      panelWebPortActive: settings.uiPort,
+      panelPortApplyEnabled,
+      adGuardEnabled: adGuardConfig().enabled,
+      adGuardDnsAvailable: fs.existsSync(adGuardDnsSocket),
+      adGuardLocalAvailable: Boolean(adGuardSocket),
+      adGuardWebPortActive: adGuardPort,
       clients: clients.length, enabled: clients.filter((client) => client.enabled).length,
       connected: clients.filter((client) => client.enabled && client.runtimeLatestHandshakeAt && Date.now() - Date.parse(client.runtimeLatestHandshakeAt) < 300_000).length,
     });
@@ -698,7 +783,7 @@ async function api(request, response, url) {
       const id = crypto.randomUUID();
       const now = new Date().toISOString();
       const keyCommand = protocolCommand(protocol);
-      client = { id, name: name.trim(), protocol, ...clientRoute, address, privateKey, publicKey: publicKey(privateKey, protocol), preSharedKey: command(keyCommand, ['genpsk']), createdAt: now, updatedAt: now, enabled: true };
+      client = { id, name: name.trim(), protocol, ...clientRoute, address, privateKey, publicKey: publicKey(privateKey, protocol), preSharedKey: command(keyCommand, ['genpsk']), createdAt: now, initialTrafficResetAt: now, updatedAt: now, enabled: true };
       state.clients[id] = client;
     });
     return send(response, 201, { id: client.id });
@@ -821,6 +906,9 @@ async function api(request, response, url) {
     const body = await readJson(request);
     if (!body || typeof body !== 'object' || Array.isArray(body)) throw Object.assign(new Error('Invalid JSON'), { status: 400 });
     const { name } = body;
+    if (Object.hasOwn(body, 'dnsFilter') && !['default', 'adguard', 'off'].includes(body.dnsFilter)) {
+      throw Object.assign(new Error('Invalid DNS filtering mode'), { status: 400 });
+    }
     if (Object.hasOwn(body, 'panelAccess') && typeof body.panelAccess !== 'boolean') {
       throw Object.assign(new Error('Panel access must be a boolean'), { status: 400 });
     }
@@ -858,6 +946,7 @@ async function api(request, response, url) {
         const useRoutingPolicies = Object.hasOwn(body, 'useRoutingPolicies') ? body.useRoutingPolicies : current.useRoutingPolicies;
         Object.assign(current, routing.validateClientEgress({ egress, upstreamId, useRoutingPolicies }));
       }
+      if (Object.hasOwn(body, 'dnsFilter')) current.dnsFilter = body.dnsFilter;
       if (Object.hasOwn(body, 'panelAccess')) current.panelAccess = body.panelAccess;
       if (Object.hasOwn(body, 'name')) current.name = name.trim();
       current.updatedAt = new Date().toISOString();
@@ -933,6 +1022,46 @@ function updatePanelAccess() {
     .map(([id, client]) => [client.address, id]));
 }
 
+const panelPortApplyEnabled = env('PANEL_PORT_APPLY', '') === 'true';
+const adGuardSocket = env('ADGUARD_WEB_SOCKET', '');
+let adGuardPort = null;
+let adGuardProxy;
+const adGuardDnsSocket = '/run/awg-adguard/dns.sock';
+const adGuardConfig = (value = guiSettings.value) => value.adGuard ?? {
+  enabled: Boolean(adGuardSocket), mode: 'local', localPort: 3000, externalHost: '', externalPort: null,
+};
+function usesAdGuard(client, config = adGuardConfig()) {
+  return config.enabled && config.mode === 'local' &&
+    (client.dnsFilter === 'adguard' || (config.defaultForClients === true && (!client.dnsFilter || client.dnsFilter === 'default')));
+}
+async function openAdGuardWebProxy(port) {
+  const address = serverFor(state, 'AWG3').address;
+  const proxy = createAdGuardProxy({
+    socketPath: adGuardSocket, address, port,
+    canAccess: source => adGuardConfig().enabled && adGuardConfig().mode === 'local' && panelClients.has(panelSource(source)),
+  });
+  proxy.maxConnections = 32;
+  await new Promise((resolve, reject) => {
+    proxy.once('error', reject);
+    proxy.listen(port, address, () => { proxy.removeListener('error', reject); resolve(); });
+  });
+  return { proxy, port };
+}
+function setAdGuardWebProxy({ proxy, port }) {
+  adGuardProxy?.close();
+  adGuardProxy = proxy;
+  adGuardPort = port;
+}
+function adGuardWebUrl() {
+  const config = adGuardConfig();
+  if (!config.enabled) return null;
+  if (config.mode === 'external') {
+    const host = isIP(config.externalHost) === 6 ? `[${config.externalHost}]` : config.externalHost;
+    return `http://${host}${config.externalPort ? ':' + config.externalPort : ''}/`;
+  }
+  return adGuardPort ? `http://${serverFor(state, 'AWG3').address}:${adGuardPort}/` : null;
+}
+
 function canAccessPanelFrom(remoteAddress) {
   const source = panelSource(remoteAddress);
   const prefix = source.split('.').slice(0, 3).join('.');
@@ -976,6 +1105,7 @@ async function main() {
       ...Object.values(state.clients).map((client) => client.address),
     ],
     clientRoutes: () => Object.values(state.clients),
+    adGuardForClient: usesAdGuard,
     directClientAddresses: () => Object.values(state.clients).filter((client) => client.enabled && client.egress === 'direct').map((client) => client.address),
     mtu: settings.mtu,
     dnsUpstream: guiSettings.value.dnsUpstreams[0],
@@ -990,17 +1120,30 @@ async function main() {
   observeStatistics();
   statisticsTimer = setInterval(observeStatistics, 5000);
   statisticsTimer.unref();
-  dnsProxy = new DnsPolicyProxy(routing, { onAnswer: (client, result) => diagnostics.learn(client, result) });
+  dnsProxy = new DnsPolicyProxy(routing, {
+    onAnswer: (client, result) => diagnostics.learn(client, result),
+    adGuardSocket: env('ADGUARD_DOH_SOCKET', ''),
+    adGuardCa: env('ADGUARD_DOH_SOCKET', '') ? fs.readFileSync('/run/awg-adguard-ca.crt') : undefined,
+    adGuardClientId: address => Object.values(state.clients).find(client => client.enabled && client.address === address)?.id,
+    socketForClient: address => Object.values(state.clients).some(client =>
+      client.enabled && client.address === address && usesAdGuard(client))
+      ? adGuardDnsSocket : '',
+  });
   await dnsProxy.start();
   const server = http.createServer({ requestTimeout: 10000, headersTimeout: 10000, keepAliveTimeout: 5000 }, handle);
   server.maxConnections = 128;
   loadSessions();
   server.listen(settings.uiPort, '0.0.0.0', () => console.log(`[awg-chain-easy] Web UI listening on port ${settings.uiPort}`));
+  if (adGuardSocket && adGuardConfig().localPort !== settings.uiPort) {
+    try { setAdGuardWebProxy(await openAdGuardWebProxy(adGuardConfig().localPort)); }
+    catch (error) { console.error('[awg-chain-easy] AdGuard UI: ' + error.message); }
+  }
   let closing = false;
   const shutdown = async () => {
     if (closing) return;
     closing = true;
     server.close();
+    adGuardProxy?.close();
     clearInterval(statisticsTimer);
     observeStatistics();
     await dnsProxy.stop().catch(() => {});

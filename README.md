@@ -18,6 +18,8 @@ This fork builds on [AWG Chain Easy by artyomb](https://github.com/artyomb/awg-c
 - Unified export as a .conf file, an Amnezia vpn:// key, or a QR code.
 - Persistent traffic and handshake statistics, a mobile menu, and a Russian and
   English interface.
+- Optional local AdGuard Home filtering with default and per-profile DNS modes,
+  live DNS status, and per-profile statistics over a private DoH connection.
 - Build information and a localized changelog under **About → ?**.
 
 ## Features
@@ -215,6 +217,33 @@ Important limitations:
 
 The default `WG_DEFAULT_DNS=auto` writes the AWG server tunnel address into new
 client profiles. `DNS_UPSTREAM` selects the IPv4 resolver used by the proxy.
+
+## Local AdGuard Home
+
+AdGuard Home is optional and runs separately from the VPN gateway.
+In **Settings → DNS for clients**, enable the integration, check availability,
+then test it on one VPN profile before making it the default. Profiles offer
+**Default**, **Use AdGuard Home**, and **Disable AdGuard Home**. DNS responses
+still pass through the panel's DNS proxy so it can learn destination addresses
+for domain routing rules. A failed AdGuard request returns a DNS error.
+
+On the Linux host, keep AdGuard's listeners private. Expose its DNS-over-TCP
+listener to the VPN container via a Unix stream socket at
+`/run/awg-adguard/dns.sock`. A systemd socket with
+`systemd-socket-proxyd` can forward it to a loopback-only AdGuard listener.
+Mount the containing directory read-only inside the VPN container. Optionally
+set `ADGUARD_WEB_SOCKET` to a separate private stream socket that forwards to
+the AdGuard web interface. Panel access over VPN is required to open the link.
+An external AdGuard web address provides a link only.
+
+For per-profile query accounting, configure AdGuard's private DoH listener
+with HTTPS and a certificate valid for `adguard.internal`. Keep unencrypted
+DoH disabled. Forward a separate Unix stream socket to that TLS listener,
+set `ADGUARD_DOH_SOCKET` to its path inside the VPN container, and mount the
+trusted CA certificate read-only at `/run/awg-adguard-ca.crt`. Keep the AdGuard
+private key on the AdGuard side. In AdGuard Home, register each VPN profile's
+stable UUID as a ClientID with the desired display name. New profiles use their
+UUID automatically. Add or rename display names in AdGuard as needed.
 
 ## Default-route failover
 

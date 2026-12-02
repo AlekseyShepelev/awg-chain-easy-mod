@@ -65,19 +65,30 @@ function withListenPort(config, value) {
   return `${lines.join('\n').trimEnd()}\n`;
 }
 
+function parseUpstreamKeepalive(value) {
+  if (value === 'off') return 0;
+  const match = /^(\d+)(?:-(\d+))?$/.exec(String(value));
+  if (!match) return null;
+  const lower = Number(match[1]);
+  const upper = Number(match[2] ?? match[1]);
+  return lower <= upper && upper <= 65535 ? upper : null;
+}
+
 function connectionStatus({ status, readable = true, latestHandshakeAt, persistentKeepalive = 0,
   startedAt = 0, rekeyAfterTime = 120, now = Date.now() }) {
   if (status === 'disabled') return 'disabled';
   if (status !== 'up') return 'unavailable';
   if (!readable) return 'unknown';
-  if (!Number.isFinite(persistentKeepalive) || !Number.isFinite(rekeyAfterTime)) return 'unknown';
+  if ((persistentKeepalive !== null && !Number.isFinite(persistentKeepalive)) || !Number.isFinite(rekeyAfterTime)) return 'unknown';
   const threshold = Math.max(180, rekeyAfterTime + 60, persistentKeepalive * 3) * 1000;
   if (latestHandshakeAt) {
     const age = now - Date.parse(latestHandshakeAt);
     if (!Number.isFinite(age) || age < -60_000) return 'unknown';
     if (age <= threshold) return 'connected';
+    if (persistentKeepalive === null) return 'unknown';
     return persistentKeepalive ? 'stale' : 'idle';
   }
+  if (persistentKeepalive === null) return 'unknown';
   return persistentKeepalive && startedAt && now - startedAt > threshold ? 'stale' : 'awaiting';
 }
 
@@ -92,4 +103,4 @@ function clientOnlinePeriod(previous, sample, now = Date.now()) {
     handshake, generation: sample.generation };
 }
 
-module.exports = { listenPort, portRange, reverseInitiation, peerConnectionLines, withListenPort, connectionStatus, clientOnlinePeriod };
+module.exports = { listenPort, portRange, reverseInitiation, peerConnectionLines, withListenPort, parseUpstreamKeepalive, connectionStatus, clientOnlinePeriod };

@@ -134,6 +134,91 @@
     'Pinned tunnel': 'Закреплённый туннель', 'Direct client mode': 'Прямой режим клиента',
     'System direct route': 'Системный прямой маршрут', 'Rule: {name}': 'Правило «{name}»',
     'New IPv4 connections for the selected client. DNS names are inferred when available.': 'Новые IPv4-соединения выбранного клиента. Домен показывается, если его удалось сопоставить с DNS.',
+    'Open AdGuard Home ↗': 'Открыть AdGuard Home ↗',
+    'IP:port': 'IP:порт',
+    'Domain': 'Домен',
+    'Loaded {total} · with domain {named} · without domain {unnamed}': 'Загружено {total} · с доменом {named} · без домена {unnamed}',
+    ' · Matches {matches}': ' · По фильтру {matches}',
+    'Web panel port': 'Порт веб-панели',
+    'Panel port': 'Порт панели',
+    'Saving records the desired port. Update the server Compose configuration before applying it.': 'Сохраняется выбранный порт. Для применения нужно обновить конфигурацию Compose на сервере.',
+    "Use for clients by default": "\u0418\u0441\u043f\u043e\u043b\u044c\u0437\u043e\u0432\u0430\u0442\u044c \u0434\u043b\u044f \u043a\u043b\u0438\u0435\u043d\u0442\u043e\u0432 \u043f\u043e \u0443\u043c\u043e\u043b\u0447\u0430\u043d\u0438\u044e",
+    "Change DNS filtering": "\u0418\u0437\u043c\u0435\u043d\u0438\u0442\u044c DNS-\u0444\u0438\u043b\u044c\u0442\u0440\u0430\u0446\u0438\u044e",
+    "The change affects {count} VPN profiles.": "\u0418\u0437\u043c\u0435\u043d\u0435\u043d\u0438\u0435 \u0437\u0430\u0442\u0440\u043e\u043d\u0435\u0442 \u043f\u0440\u043e\u0444\u0438\u043b\u0435\u0439 VPN: {count}.",
+    "AdGuard DNS socket is available": "DNS-\u0441\u043e\u043a\u0435\u0442 AdGuard \u0434\u043e\u0441\u0442\u0443\u043f\u0435\u043d",
+    "AdGuard DNS socket is unavailable": "DNS-\u0441\u043e\u043a\u0435\u0442 AdGuard \u043d\u0435\u0434\u043e\u0441\u0442\u0443\u043f\u0435\u043d",
+    "External address opens the web interface. VPN DNS filtering requires local AdGuard Home.": "\u0412\u043d\u0435\u0448\u043d\u0438\u0439 \u0430\u0434\u0440\u0435\u0441 \u043e\u0442\u043a\u0440\u044b\u0432\u0430\u0435\u0442 \u0432\u0435\u0431-\u0438\u043d\u0442\u0435\u0440\u0444\u0435\u0439\u0441. \u0414\u043b\u044f DNS-\u0444\u0438\u043b\u044c\u0442\u0440\u0430\u0446\u0438\u0438 VPN \u0442\u0440\u0435\u0431\u0443\u0435\u0442\u0441\u044f \u043b\u043e\u043a\u0430\u043b\u044c\u043d\u044b\u0439 AdGuard Home.",
+    "Default (AdGuard Home)": "\u041f\u043e \u0443\u043c\u043e\u043b\u0447\u0430\u043d\u0438\u044e (AdGuard Home)",
+    "Default (standard DNS)": "\u041f\u043e \u0443\u043c\u043e\u043b\u0447\u0430\u043d\u0438\u044e (\u043e\u0431\u044b\u0447\u043d\u044b\u0439 DNS)",
+    "DNS for clients": "DNS \u0434\u043b\u044f \u043a\u043b\u0438\u0435\u043d\u0442\u043e\u0432",
+    "Default DNS mode": "DNS \u043f\u043e \u0443\u043c\u043e\u043b\u0447\u0430\u043d\u0438\u044e",
+    "Standard DNS": "\u041e\u0431\u044b\u0447\u043d\u044b\u0439 DNS",
+    "Standard DNS servers": "\u041e\u0431\u044b\u0447\u043d\u044b\u0435 DNS-\u0441\u0435\u0440\u0432\u0435\u0440\u044b",
+    "Save DNS mode": "\u0421\u043e\u0445\u0440\u0430\u043d\u0438\u0442\u044c \u043d\u0430\u0441\u0442\u0440\u043e\u0439\u043a\u0438 AdGuard",
+    "Connection settings": "\u041f\u0430\u0440\u0430\u043c\u0435\u0442\u0440\u044b \u043f\u043e\u0434\u043a\u043b\u044e\u0447\u0435\u043d\u0438\u044f",
+    "How these servers are used": "\u041a\u0430\u043a \u0438\u0441\u043f\u043e\u043b\u044c\u0437\u0443\u044e\u0442\u0441\u044f \u044d\u0442\u0438 \u0441\u0435\u0440\u0432\u0435\u0440\u044b",
+    "Add DNS": "\u0414\u043e\u0431\u0430\u0432\u0438\u0442\u044c DNS",
+    "Test all": "\u041f\u0440\u043e\u0432\u0435\u0440\u0438\u0442\u044c \u0432\u0441\u0435",
+    "Check": "\u041f\u0440\u043e\u0432\u0435\u0440\u043a\u0430",
+    "AdGuard Home by profile: {names}.": "AdGuard Home \u043f\u043e \u043d\u0430\u0441\u0442\u0440\u043e\u0439\u043a\u0435 \u043f\u0440\u043e\u0444\u0438\u043b\u044f \u2014 {names}.",
+    "Standard DNS by profile: {names}.": "\u041e\u0431\u044b\u0447\u043d\u044b\u0439 DNS \u043f\u043e \u043d\u0430\u0441\u0442\u0440\u043e\u0439\u043a\u0435 \u043f\u0440\u043e\u0444\u0438\u043b\u044f \u2014 {names}.",
+    "Choose DNS for profiles using the default mode. Individual profile settings take precedence.": "\u0412\u044b\u0431\u0435\u0440\u0438\u0442\u0435 DNS \u0434\u043b\u044f \u043f\u0440\u043e\u0444\u0438\u043b\u0435\u0439 \u0441 \u0440\u0435\u0436\u0438\u043c\u043e\u043c \u00ab\u041f\u043e \u0443\u043c\u043e\u043b\u0447\u0430\u043d\u0438\u044e\u00bb. \u0418\u043d\u0434\u0438\u0432\u0438\u0434\u0443\u0430\u043b\u044c\u043d\u044b\u0435 \u043d\u0430\u0441\u0442\u0440\u043e\u0439\u043a\u0438 \u043f\u0440\u043e\u0444\u0438\u043b\u044f \u0438\u043c\u0435\u044e\u0442 \u043f\u0440\u0438\u043e\u0440\u0438\u0442\u0435\u0442.",
+    "Apply connection settings": "\u041f\u0440\u0438\u043c\u0435\u043d\u0438\u0442\u044c \u043f\u0430\u0440\u0430\u043c\u0435\u0442\u0440\u044b \u043f\u043e\u0434\u043a\u043b\u044e\u0447\u0435\u043d\u0438\u044f",
+    "Web panel": "\u0412\u0435\u0431-\u043f\u0430\u043d\u0435\u043b\u044c",
+    "Set the port used to open the management panel. After applying a change, open the panel at the new port.": "\u0417\u0430\u0434\u0430\u0439\u0442\u0435 \u043f\u043e\u0440\u0442 \u0434\u043b\u044f \u0432\u0445\u043e\u0434\u0430 \u0432 \u043f\u0430\u043d\u0435\u043b\u044c \u0443\u043f\u0440\u0430\u0432\u043b\u0435\u043d\u0438\u044f. \u041f\u043e\u0441\u043b\u0435 \u043f\u0440\u0438\u043c\u0435\u043d\u0435\u043d\u0438\u044f \u043e\u0442\u043a\u0440\u043e\u0439\u0442\u0435 \u043f\u0430\u043d\u0435\u043b\u044c \u043f\u043e \u043d\u043e\u0432\u043e\u043c\u0443 \u043f\u043e\u0440\u0442\u0443.",
+    "The new port applies to the AdGuard Home link over VPN.": "\u041d\u043e\u0432\u044b\u0439 \u043f\u043e\u0440\u0442 \u0438\u0441\u043f\u043e\u043b\u044c\u0437\u0443\u0435\u0442\u0441\u044f \u0434\u043b\u044f \u0434\u043e\u0441\u0442\u0443\u043f\u0430 \u043a AdGuard Home \u0447\u0435\u0440\u0435\u0437 VPN.",
+    "Change AdGuard Home web port": "\u0418\u0437\u043c\u0435\u043d\u0438\u0442\u044c \u043f\u043e\u0440\u0442 AdGuard Home",
+    "The AdGuard Home link over VPN will use port {port}.": "\u0414\u043b\u044f \u0434\u043e\u0441\u0442\u0443\u043f\u0430 \u043a AdGuard Home \u0447\u0435\u0440\u0435\u0437 VPN \u0431\u0443\u0434\u0435\u0442 \u0438\u0441\u043f\u043e\u043b\u044c\u0437\u043e\u0432\u0430\u0442\u044c\u0441\u044f \u043f\u043e\u0440\u0442 {port}.",
+    "Unable to open the AdGuard Home web port": "\u041d\u0435 \u0443\u0434\u0430\u043b\u043e\u0441\u044c \u043e\u0442\u043a\u0440\u044b\u0442\u044c \u043f\u043e\u0440\u0442 \u0432\u0435\u0431-\u0438\u043d\u0442\u0435\u0440\u0444\u0435\u0439\u0441\u0430 AdGuard Home",
+    "DNS for clients without a custom DNS choice": "DNS \u0434\u043b\u044f \u043a\u043b\u0438\u0435\u043d\u0442\u043e\u0432 \u0431\u0435\u0437 \u0438\u043d\u0434\u0438\u0432\u0438\u0434\u0443\u0430\u043b\u044c\u043d\u043e\u0433\u043e \u0432\u044b\u0431\u043e\u0440\u0430",
+    "The change affects {count} VPN profiles: {names}.": "\u0418\u0437\u043c\u0435\u043d\u0435\u043d\u0438\u0435 \u0437\u0430\u0442\u0440\u043e\u043d\u0435\u0442 \u0441\u043b\u0435\u0434\u0443\u044e\u0449\u0438\u0435 {count} \u043f\u0440\u043e\u0444\u0438\u043b\u044f: {names}.",
+    "VPN profiles affected ({count}): {names}.": "\u0418\u0437\u043c\u0435\u043d\u0435\u043d\u0438\u0435 \u0437\u0430\u0442\u0440\u043e\u043d\u0435\u0442 \u0441\u043b\u0435\u0434\u0443\u044e\u0449\u0438\u0435 {count} \u043f\u0440\u043e\u0444\u0438\u043b\u0435\u0439: {names}.",
+    "The change affects one VPN profile: {names}.": "\u0418\u0437\u043c\u0435\u043d\u0435\u043d\u0438\u0435 \u0437\u0430\u0442\u0440\u043e\u043d\u0435\u0442 \u0441\u043b\u0435\u0434\u0443\u044e\u0449\u0438\u0439 \u043f\u0440\u043e\u0444\u0438\u043b\u044c: {names}.",
+    "No VPN profiles will change DNS mode.": "\u0420\u0435\u0436\u0438\u043c DNS \u0443 \u043f\u0440\u043e\u0444\u0438\u043b\u0435\u0439 \u043d\u0435 \u0438\u0437\u043c\u0435\u043d\u0438\u0442\u0441\u044f.",
+    "AdGuard DNS is available": "DNS AdGuard \u0434\u043e\u0441\u0442\u0443\u043f\u0435\u043d",
+    "AdGuard DNS is unavailable": "DNS AdGuard \u043d\u0435\u0434\u043e\u0441\u0442\u0443\u043f\u0435\u043d",
+    "Enable AdGuard Home?": "\u0412\u043a\u043b\u044e\u0447\u0438\u0442\u044c AdGuard Home?",
+    "Disable AdGuard Home?": "\u0412\u044b\u043a\u043b\u044e\u0447\u0438\u0442\u044c AdGuard Home?",
+    "Configure standard DNS servers and AdGuard Home filtering. The default applies to clients without individual DNS settings.": "\u0417\u0434\u0435\u0441\u044c \u0437\u0430\u0434\u0430\u044e\u0442\u0441\u044f \u043e\u0431\u044b\u0447\u043d\u044b\u0435 DNS-\u0441\u0435\u0440\u0432\u0435\u0440\u044b \u0438 \u0444\u0438\u043b\u044c\u0442\u0440\u0430\u0446\u0438\u044f \u0447\u0435\u0440\u0435\u0437 AdGuard Home. \u041e\u0431\u0449\u0438\u0439 \u0432\u044b\u0431\u043e\u0440 \u043f\u0440\u0438\u043c\u0435\u043d\u044f\u0435\u0442\u0441\u044f \u043a \u043f\u0440\u043e\u0444\u0438\u043b\u044f\u043c, \u0443 \u043a\u043e\u0442\u043e\u0440\u044b\u0445 DNS \u043d\u0435 \u0437\u0430\u0434\u0430\u043d \u043e\u0442\u0434\u0435\u043b\u044c\u043d\u043e.",
+    "Default DNS filtering": "DNS-\u0444\u0438\u043b\u044c\u0442\u0440\u0430\u0446\u0438\u044f \u043f\u043e \u0443\u043c\u043e\u043b\u0447\u0430\u043d\u0438\u044e",
+    "Available": "\u0414\u043e\u0441\u0442\u0443\u043f\u0435\u043d",
+    "Unavailable": "\u041d\u0435\u0434\u043e\u0441\u0442\u0443\u043f\u0435\u043d",
+    "AdGuard (A)": "AdGuard (\u0410)",
+    "AdGuard enabled in this profile": "AdGuard \u0432\u043a\u043b\u044e\u0447\u0451\u043d \u0432 \u043d\u0430\u0441\u0442\u0440\u043e\u0439\u043a\u0430\u0445 \u043f\u0440\u043e\u0444\u0438\u043b\u044f",
+    "AdGuard enabled by default": "AdGuard \u0432\u043a\u043b\u044e\u0447\u0451\u043d \u043f\u043e \u0443\u043c\u043e\u043b\u0447\u0430\u043d\u0438\u044e",
+    "Panel": "\u041f\u0430\u043d\u0435\u043b\u044c",
+    "Check again": "\u041f\u0440\u043e\u0432\u0435\u0440\u0438\u0442\u044c \u0441\u043d\u043e\u0432\u0430",
+    "Checking AdGuard Home\u2026": "\u041f\u0440\u043e\u0432\u0435\u0440\u044f\u0435\u043c AdGuard Home\u2026",
+    "Default \u2014 {mode}": "\u041f\u043e \u0443\u043c\u043e\u043b\u0447\u0430\u043d\u0438\u044e \u2014 {mode}",
+    "By profile settings \u2014 {count}": "\u041f\u043e \u043d\u0430\u0441\u0442\u0440\u043e\u0439\u043a\u0435 \u043f\u0440\u043e\u0444\u0438\u043b\u044f \u2014 {count}",
+    "Standard DNS by profile settings \u2014 {count}": "\u041e\u0431\u044b\u0447\u043d\u044b\u0439 DNS \u043f\u043e \u043d\u0430\u0441\u0442\u0440\u043e\u0439\u043a\u0435 \u043f\u0440\u043e\u0444\u0438\u043b\u044f \u2014 {count}",
+    "DNS requests through AdGuard are currently failing.": "DNS-\u0437\u0430\u043f\u0440\u043e\u0441\u044b \u0447\u0435\u0440\u0435\u0437 AdGuard \u0441\u0435\u0439\u0447\u0430\u0441 \u043d\u0435 \u043f\u0440\u043e\u0445\u043e\u0434\u044f\u0442.",
+    "DNS proxy unavailable": "DNS-\u043f\u0440\u043e\u043a\u0441\u0438 \u043d\u0435\u0434\u043e\u0441\u0442\u0443\u043f\u0435\u043d",
+    "Optional AdGuard Home filtering with per-profile overrides, DNS status and private per-client query accounting.": "Фильтрация через AdGuard Home с исключениями для отдельных профилей, статусом DNS и раздельным учётом запросов через закрытый канал.",
+    'DNS filtering': 'DNS-фильтрация',
+    'Default DNS': 'По умолчанию',
+    'Disable AdGuard Home': 'Выключить AdGuard Home',
+    'Use AdGuard Home': 'Использовать AdGuard Home',
+    'AdGuard Home location': 'Расположение AdGuard Home',
+    'On this server': 'На этом сервере',
+    'External server': 'Внешний сервер',
+    'AdGuard Home web port': 'Порт веб-интерфейса AdGuard Home',
+    'The local web port changes after the VPN container is recreated.': 'Локальный веб-порт применяется после пересоздания VPN-контейнера.',
+    'External IP or hostname': 'Внешний IP или имя хоста',
+    'External web port (optional)': 'Внешний веб-порт (необязательно)',
+    'These settings configure the web interface. Client DNS is configured separately.': 'Эти настройки относятся к веб-интерфейсу. DNS клиентов настраивается отдельно.',
+    'Web port must be between 1024 and 65535': 'Веб-порт должен быть в диапазоне от 1024 до 65535',
+    'Panel and AdGuard Home ports must be different': 'Порты панели и AdGuard Home должны отличаться',
+    'Invalid external AdGuard Home address': 'Проверьте внешний адрес AdGuard Home',
+    'Invalid external AdGuard Home port': 'Проверьте внешний порт AdGuard Home',
+    'Directions': 'Направления', 'Online / Total': 'Онлайн / Всего',
+    'Apply new port': 'Применить новый порт',
+    'Change web panel port': 'Сменить порт веб-панели',
+    'Applying the new port recreates the VPN container and briefly interrupts VPN connections. Then open the panel at {url}. If using an SSH tunnel, update its port forwarding.': 'При смене порта VPN-контейнер будет пересоздан, и VPN-подключения кратко прервутся. Затем откройте панель по адресу {url}. Если используете SSH-туннель, обновите проброс порта.',
+    'Port change queued. Open {url} after the VPN reconnects.': 'Смена порта запущена. После переподключения VPN откройте {url}.',
+    'Automatic port changes are unavailable': 'Автоматическая смена порта недоступна на этом сервере',
+    'A panel port change is already pending': 'Смена порта уже выполняется',
+    'The port change failed. The previous port was restored.': 'Сменить порт не удалось. Прежний порт восстановлен.',
     'Search diagnostics': 'Поиск по таблице', 'No matching connections': 'Совпадений нет',
     'Route diagnostics': 'Диагностика маршрута',
     'New IPv4 connections for Keenetic. DNS names are inferred when available.': 'Новые IPv4-соединения Keenetic. Домены сопоставляются с DNS-запросами, когда это возможно.',
@@ -435,12 +520,26 @@ function time(value, relativeDays = false) {
 let pendingConfirmation = null;
 let confirmedAction = null;
 const confirmationError = document.querySelector('#confirm-action-error');
+function renderPortLink(node, message, url) {
+  const offset = url ? message.indexOf(url) : -1;
+  if (offset < 0 || !/^https?:\/\//i.test(url)) {
+    node.textContent = message;
+    return;
+  }
+  const link = document.createElement('a');
+  link.href = url;
+  link.target = '_blank';
+  link.rel = 'noopener noreferrer';
+  link.textContent = url;
+  node.replaceChildren(message.slice(0, offset), link, message.slice(offset + url.length));
+}
+
 function confirmAction(title, message, acceptLabel, values = {}, action = null, warning = '') {
   const dialog = elements['confirm-action-dialog'];
   if (dialog.open || pendingConfirmation) return Promise.resolve(false);
   text(elements['confirm-action-title'], title);
   const messageNode = elements['confirm-action-message'];
-  messageNode.textContent = [...[message].flat(), warning].filter(Boolean).map(key => t(key, values)).join('\n\n');
+  renderPortLink(messageNode, [...[message].flat(), warning].filter(Boolean).map(key => t(key, values)).join('\n\n'), values.portLink);
   confirmedAction = action;
   confirmationError.hidden = true;
   confirmationError.textContent = '';
@@ -1098,10 +1197,16 @@ function openRenameClient(client, field = 'name') {
   document.getElementById('rename-route-policies').dataset.preferred = client.egress === 'upstream' && client.useRoutingPolicies ? 'yes' : 'no';
   updateClientModeHint(elements['rename-route'], elements['rename-route-hint']);
   text(elements['rename-error'], '');
+  const dnsFilter = document.getElementById('rename-dns-filter');
+  const adGuard = lastData?.guiSettings?.adGuard;
+  document.getElementById('rename-dns-field').hidden = !lastData?.status.adGuardEnabled || adGuard?.mode === 'external';
+  text(dnsFilter.options[0], adGuard?.defaultForClients ? 'Default (AdGuard Home)' : 'Default (standard DNS)');
+  dnsFilter.value = client.dnsFilter || 'default';
   document.getElementById('rename-panel-access').checked = client.panelAccess === true;
   originalClientEdit = {
     name: client.name,
     panelAccess: client.panelAccess === true,
+    dnsFilter: client.dnsFilter || 'default',
     addressOctet: Number(client.address.slice(divider)),
     route: clientModeValue(client),
     useRoutingPolicies: client.egress === 'upstream' && client.useRoutingPolicies === true,
@@ -1256,11 +1361,22 @@ function renderClients(clients) {
       ruleLine.append(rules);
       name.append(ruleLine);
     }
-    if (client.panelAccess) {
-      const access = editShortcut('', () => openRenameClient(client, 'panel-access'));
-      access.classList.add('client-panel-access-badge');
-      access.append(stateBadge('Panel access', 'enabled'));
-      name.append(access);
+    if (client.panelAccess || client.dnsFilterActive) {
+      const badges = document.createElement('div');
+      badges.className = 'client-access-badges';
+      if (client.panelAccess) {
+        const access = editShortcut('', () => openRenameClient(client, 'panel-access'));
+        access.append(stateBadge('Panel', 'running'));
+        badges.append(access);
+      }
+      if (client.dnsFilterActive) {
+        const manual = client.dnsFilter === 'adguard';
+        const adGuard = editShortcut('', () => openRenameClient(client, 'dns-filter'));
+        adGuard.title = t(manual ? 'AdGuard enabled in this profile' : 'AdGuard enabled by default');
+        adGuard.append(stateBadge(manual ? 'AdGuard' : 'AdGuard (A)', 'running'));
+        badges.append(adGuard);
+      }
+      name.append(badges);
     }
     if (client.reverseInitiation) name.title = t('Initiates to {endpoint}; keepalive {seconds}s', { endpoint: client.reverseInitiation.endpoint, seconds: client.reverseInitiation.persistentKeepalive });
     const transfer = trafficDisplay(client);
@@ -1347,6 +1463,33 @@ function overviewFacts(id, rows) {
   document.getElementById(id).replaceChildren(...nodes);
 }
 
+function renderClientDirections(clients, upstreams, route) {
+  const groups = new Map(upstreams.map(upstream => ['upstream:' + upstream.id, { name: upstream.name, online: 0, total: 0 }]));
+  groups.set('direct', { name: lastData?.guiSettings?.panelName || directRouteLabel(), online: 0, total: 0 });
+  groups.set('blocked', { name: t('Blocked'), online: 0, total: 0 });
+  groups.set('missing', { name: t('Missing upstream'), online: 0, total: 0 });
+  for (const client of clients) {
+    const target = !client.egress || client.egress === 'default'
+      ? route : { type: client.egress, upstreamId: client.upstreamId };
+    const key = target.type === 'upstream' ? 'upstream:' + target.upstreamId : target.type;
+    const group = groups.get(key) || groups.get('missing');
+    group.total++;
+    if (clientStatus(client) === 'Online') group.online++;
+  }
+  const rows = [...groups.values()].filter(group => group.total > 0);
+  document.getElementById('overview-directions').hidden = !rows.length;
+  document.getElementById('overview-direction-facts').replaceChildren(...rows.flatMap(group => {
+    const label = document.createElement('dt');
+    label.textContent = group.name;
+    const count = document.createElement('dd');
+    const online = document.createElement('span');
+    online.className = group.online ? 'overview-count-online' : 'overview-count-disabled';
+    online.textContent = String(group.online);
+    count.append(online, ' / ' + group.total);
+    return [label, count];
+  }));
+}
+
 function renderOverview(clients, routing, refreshedAt) {
   document.getElementById('overview-vpn-status').replaceChildren(stateBadge('Running', 'running'));
   const { failover, effectiveDefaultRoute: route } = routing;
@@ -1419,6 +1562,7 @@ function renderOverview(clients, routing, refreshedAt) {
   document.getElementById('overview-tunnels-empty').hidden = upstreams.length > 0;
   tbody.closest('table').hidden = upstreams.length === 0;
 
+  renderClientDirections(clients, upstreams, route);
   const online = clients.filter(client => clientStatus(client) === 'Online');
   const enabled = clients.filter(client => client.enabled).length;
   const count = (value, style) => {
@@ -1439,18 +1583,71 @@ function renderOverview(clients, routing, refreshedAt) {
   ]));
 
   const policiesEnabled = routing.policiesEnabled !== false;
-  const dnsRunning = routing.dns?.status === 'running';
   overviewFacts('overview-rules-facts', [
     ['Rules', stateBadge(policiesEnabled ? 'Enabled' : 'Disabled', policiesEnabled ? 'running' : 'disabled')],
-    ['Active', String(policiesEnabled ? routing.policies.filter(policy => policy.enabled).length : 0)]
+    ['Active', `${policiesEnabled ? routing.policies.filter(policy => policy.enabled).length : 0} / ${routing.policies.length}`]
   ]);
-  document.getElementById('overview-dns-status').replaceChildren(
-    stateBadge(dnsRunning ? 'Running' : 'Unknown', dnsRunning ? 'running' : 'warning')
-  );
-  document.getElementById('overview-dns').textContent = (routing.dns?.upstreams || []).join(' → ') || '—';
+  renderOverviewDns();
+}
+
+function renderOverviewDns() {
+  if (!lastData) return;
+  const { status, clients, routing, guiSettings } = lastData;
+  const adGuard = guiSettings.adGuard;
+  const localEnabled = status.adGuardEnabled && adGuard?.mode !== 'external';
+  const adGuardDefault = localEnabled && adGuard?.defaultForClients === true;
+  const active = clients.filter(client => client.enabled);
+  const target = document.getElementById('overview-dns-status');
+  const mode = document.createElement('p');
+  mode.className = 'overview-dns-primary';
+  mode.textContent = t('Default — {mode}', { mode: t(adGuardDefault ? 'AdGuard Home' : 'Standard DNS') });
+  target.replaceChildren(mode);
+
+  if (!adGuardDefault) {
+    const servers = document.createElement('p');
+    servers.className = 'secondary-value mono';
+    servers.textContent = (routing.dns?.upstreams || []).join(' → ') || '—';
+    target.append(servers);
+  }
+  if (routing.dns?.status !== 'running') target.append(stateBadge('DNS proxy unavailable', 'failed'));
+  if (!localEnabled) return;
+
+  const filter = document.createElement('div');
+  filter.className = adGuardDefault ? 'overview-dns-filter' : 'overview-dns-filter overview-dns-divider';
+  const heading = document.createElement('div');
+  heading.className = 'overview-inline';
+  if (!adGuardDefault) {
+    const name = document.createElement('strong');
+    name.textContent = 'AdGuard Home';
+    heading.append(name);
+  }
+  heading.append(stateBadge(
+    adGuardAvailable === undefined ? 'Checking…' : adGuardAvailable ? 'Available' : 'Unavailable',
+    adGuardAvailable === undefined ? 'warning' : adGuardAvailable ? 'running' : 'failed'
+  ));
+  filter.append(heading);
+  const count = active.filter(client => adGuardDefault ? client.dnsFilter === 'off' : client.dnsFilter === 'adguard').length;
+  if (count) {
+    const exceptions = document.createElement('p');
+    exceptions.className = 'secondary-value';
+    exceptions.textContent = t(adGuardDefault ? 'Standard DNS by profile settings — {count}' : 'By profile settings — {count}', { count });
+    filter.append(exceptions);
+  }
+  if (adGuardAvailable === false && active.some(client => client.dnsFilterActive)) {
+    const warning = document.createElement('p');
+    warning.className = 'overview-dns-warning';
+    text(warning, 'DNS requests through AdGuard are currently failing.');
+    filter.append(warning);
+  }
+  target.append(filter);
+  if (!document.getElementById('status-page').hidden && Date.now() - adGuardCheckedAt >= 30000) checkLocalAdGuard();
 }
 
 function renderData({ status, clients, routing, guiSettings, refreshedAt }) {
+    const adGuardLink = document.getElementById('open-adguard-home');
+    adGuardLink.hidden = !status.adGuardUrl;
+    if (status.adGuardUrl) adGuardLink.href = status.adGuardUrl;
+    else adGuardLink.removeAttribute('href');
     const endpoints = status.endpoints
       ? Object.entries(status.endpoints).map(([protocol, value]) => `${protocol === 'WG' ? 'WireGuard' : protocol} ${value}`)
       : status.endpoint.split(' · ');
@@ -1518,6 +1715,11 @@ function showPage(page) {
   elements['clients-page'].hidden = page !== 'clients';
   elements['routing-page'].hidden = page !== 'routing';
   elements['settings-page'].hidden = page !== 'settings';
+  if (page === 'status') renderOverviewDns();
+  if (page === 'settings') {
+    testDnsOnFirstOpen();
+    checkLocalAdGuard();
+  }
   elements['about-page'].hidden = page !== 'about';
   if (page === 'about') request('/api/about').then(info => {
     aboutInfo = info;
@@ -1925,32 +2127,38 @@ function renderDiagnosticsRows() {
   const query = diagnosticsSearch.value.trim().toLocaleLowerCase(I18N.locale);
   const exit = diagnosticsExit.value;
   const domainOnly = diagnosticsDomainOnly.checked;
-  const rows = [...diagnosticsDisplayedRows()].reverse().flatMap(row => {
+  const loaded = diagnosticsDisplayedRows();
+  const rows = [...loaded].reverse().flatMap(row => {
     if (domainOnly && !row.domain) return [];
     const key = row.output === 'tunnel' ? 'tunnel:' + row.tunnel : row.output;
     if (exit && key !== exit) return [];
     const time = new Date(row.time).toLocaleTimeString(I18N.locale);
-    const destination = (row.domain ? row.domain + ' · ' : '') + row.ip + ':' + row.port;
+    const destination = row.ip + ':' + row.port;
     const route = diagnosticsExitLabel(row.output, row.tunnel);
     const reason = diagnosticsReasonLabel(row);
-    if (![time, destination, route, reason].some(value => value.toLocaleLowerCase(I18N.locale).includes(query))) return [];
+    if (![time, destination, row.domain || '', route, reason].some(value => value.toLocaleLowerCase(I18N.locale).includes(query))) return [];
     const tr = document.createElement('tr');
-    const target = cell('Destination', destination);
+    const target = cell('Domain', row.domain || '—');
     if (row.domain && /^[a-z0-9-]+(?:\.[a-z0-9-]+)+$/i.test(row.domain)) {
       const link = document.createElement('a');
       link.href = 'https://' + row.domain + '/';
       link.target = '_blank';
       link.rel = 'noopener noreferrer';
       link.textContent = row.domain;
-      target.replaceChildren(link, ' · ' + row.ip + ':' + row.port);
+      target.replaceChildren(link);
     }
-    tr.append(cell('Time', time), target, cell('Actual exit', route), cell('Reason', reason));
+    tr.append(cell('Time', time), cell('IP:port', destination), target, cell('Actual exit', route), cell('Reason', reason));
     return [tr];
   });
-  if ((query || exit || domainOnly) && !rows.length) {
+  const filtered = Boolean(query || exit || domainOnly);
+  const named = loaded.filter(row => row.domain).length;
+  document.getElementById('route-diagnostics-count').textContent =
+    t('Loaded {total} · with domain {named} · without domain {unnamed}', { total: loaded.length, named, unnamed: loaded.length - named })
+    + (filtered ? t(' · Matches {matches}', { matches: rows.length }) : '');
+  if (filtered && !rows.length) {
     const row = document.createElement('tr');
     const message = cell('', t('No matching connections'));
-    message.colSpan = 4;
+    message.colSpan = 5;
     row.append(message);
     rows.push(row);
   }
@@ -2030,6 +2238,8 @@ elements['rename-form'].addEventListener('submit', async (event) => {
   if (useRoutingPolicies !== originalClientEdit.useRoutingPolicies) payload.useRoutingPolicies = useRoutingPolicies;
   const access = document.getElementById('rename-panel-access').checked;
   if (access !== originalClientEdit.panelAccess) payload.panelAccess = access;
+  const dnsFilter = document.getElementById('rename-dns-filter').value;
+  if (!document.getElementById('rename-dns-field').hidden && dnsFilter !== originalClientEdit.dnsFilter) payload.dnsFilter = dnsFilter;
   const locksCurrent = payload.panelAccess === false && lastData?.status.panelClientId === renamingClientId;
   if (!Object.keys(payload).length) {
     elements['rename-dialog'].close();
@@ -2228,10 +2438,16 @@ elements['default-route-form'].addEventListener('submit', (event) => {
   if (routeMode === 'fixed' && defaultRouteDirty) saveRouteMode('fixed', routeFromValue(elements['default-route'].value));
 });
 
-const settingsDirty = { server: false, dns: false, qr: false };
+const settingsDirty = { server: false, dns: false, qr: false, webPort: false, adGuard: false };
 let dnsDraft = [];
 let dnsTestResults = null;
 let dnsTesting = false;
+let dnsCheckedOnOpen = false;
+function testDnsOnFirstOpen() {
+  if (dnsCheckedOnOpen || !dnsDraft.length || elements['settings-page'].hidden || elements['dns-test'].disabled) return;
+  dnsCheckedOnOpen = true;
+  elements['dns-test'].click();
+}
 function renderDnsTestResults() {
   for (const row of elements['dns-settings-rows'].children) {
     const address = row.querySelector('input').value.trim();
@@ -2259,7 +2475,7 @@ function validateDnsDraft() {
   elements['dns-test'].disabled = !valid || dnsTesting;
   return valid;
 }
-window.addEventListener('awg-language-change', () => { renderDnsDraft(); renderDnsTestResults(); });
+window.addEventListener('awg-language-change', () => { renderDnsDraft(); renderDnsTestResults(); updateAdGuardFields(); });
 function renderDnsDraft() {
   const rows = elements['dns-settings-rows']; rows.replaceChildren();
   dnsDraft.forEach((address, index) => {
@@ -2300,8 +2516,183 @@ function renderDnsDraft() {
   elements['dns-add'].disabled = dnsDraft.length >= 8;
   validateDnsDraft(); renderDnsTestResults();
 }
+const settingsControl = name => document.getElementById('settings-' + name);
+const adGuardEnabledControl = settingsControl('adguard-enabled');
+const adGuardToggle = document.getElementById('adguard-integration-toggle');
+const adGuardModeControl = settingsControl('adguard-mode');
+const adGuardCheckButton = document.getElementById('adguard-check-again');
+const adGuardLocalOption = adGuardModeControl.querySelector('option[value="local"]');
+let adGuardAvailable;
+let adGuardCheckedAt = 0;
+let adGuardChecking = false;
+
+async function checkLocalAdGuard() {
+  if (adGuardChecking) return;
+  adGuardChecking = true;
+  updateAdGuardFields();
+  try {
+    const result = await request('/api/settings/adguard/check', { method: 'POST' });
+    adGuardAvailable = result.available === true;
+  } catch (_) {
+    adGuardAvailable = false;
+  } finally {
+    adGuardCheckedAt = Date.now();
+    adGuardChecking = false;
+    updateAdGuardFields();
+    renderOverviewDns();
+  }
+}
+adGuardCheckButton.addEventListener('click', checkLocalAdGuard);
+
+const defaultDnsControl = settingsControl('adguard-client-default');
+let adGuardSaving = false;
+const savedAdGuard = () => lastData?.guiSettings?.adGuard ?? {
+  enabled: Boolean(lastData?.status.adGuardLocalAvailable), mode: 'local',
+  defaultForClients: false, localPort: 3000, externalHost: '', externalPort: null,
+};
+const adGuardMessage = document.getElementById('adguard-settings-message');
+
+async function saveAdGuard(changes, integrationChange = false, confirmDns = false) {
+  if (adGuardSaving || !lastData || !Object.keys(changes).length) return;
+  adGuardSaving = true;
+  adGuardToggle.disabled = true;
+  defaultDnsControl.disabled = true;
+  try {
+    const saved = savedAdGuard();
+    const config = { ...saved, ...changes };
+    if (config.enabled && config.mode === 'local' && config.localPort !== saved.localPort &&
+      !await confirmAction('Change AdGuard Home web port', 'The AdGuard Home link over VPN will use port {port}.', 'Save', { port: config.localPort })) return;
+    const affected = lastData.clients.filter(client => client.enabled &&
+      Boolean(config.enabled && config.mode === 'local' &&
+        (client.dnsFilter === 'adguard' || (config.defaultForClients && client.dnsFilter === 'default'))) !== client.dnsFilterActive);
+    if (integrationChange || confirmDns || affected.length) {
+      const title = integrationChange ? (config.enabled ? 'Enable AdGuard Home?' : 'Disable AdGuard Home?') : 'Change DNS filtering';
+      const count = affected.length;
+      const few = count % 10 >= 2 && count % 10 <= 4 && (count % 100 < 12 || count % 100 > 14);
+      let message = 'No VPN profiles will change DNS mode.';
+      if (count === 1) message = 'The change affects one VPN profile: {names}.';
+      else if (count) message = few ? 'The change affects {count} VPN profiles: {names}.' : 'VPN profiles affected ({count}): {names}.';
+      const accept = integrationChange ? (config.enabled ? 'Enable' : 'Disable') : 'Save';
+      if (!await confirmAction(title, message, accept, { count: affected.length, names: affected.map(client => client.name).join(', ') })) return;
+    }
+    const updated = await request('/api/settings', { method: 'PUT', body: JSON.stringify({ adGuard: changes }) });
+    lastData.guiSettings = updated;
+    settingsDirty.adGuard = false;
+    text(adGuardMessage, '');
+    await refresh();
+  } catch (error) {
+    text(adGuardMessage, error.message);
+  } finally {
+    adGuardSaving = false;
+    adGuardToggle.disabled = false;
+    defaultDnsControl.disabled = false;
+    adGuardEnabledControl.checked = savedAdGuard().enabled;
+    updateAdGuardFields();
+  }
+}
+
+adGuardToggle.addEventListener('click', () => {
+  const saved = savedAdGuard();
+  saveAdGuard({ enabled: !saved.enabled }, true);
+});
+function updateAdGuardFields() {
+  const enabled = adGuardEnabledControl.checked;
+  adGuardToggle.classList.toggle('primary', enabled);
+  adGuardToggle.classList.toggle('secondary', !enabled);
+  adGuardToggle.setAttribute('aria-pressed', String(enabled));
+  text(adGuardToggle, enabled ? 'Disable AdGuard Home' : 'Use AdGuard Home');
+  const savedLocal = savedAdGuard().mode === 'local' &&
+    (Boolean(lastData?.guiSettings?.adGuard) || Boolean(lastData?.status.adGuardLocalAvailable));
+  const available = adGuardAvailable === true;
+  adGuardLocalOption.disabled = !available && !savedLocal;
+  adGuardLocalOption.hidden = adGuardLocalOption.disabled;
+  if (adGuardLocalOption.disabled && adGuardModeControl.value === 'local') adGuardModeControl.value = 'external';
+  const local = adGuardModeControl.value === 'local';
+  settingsControl('adguard-options').hidden = !enabled;
+  document.getElementById('adguard-client-default-field').hidden = !enabled || !local;
+  document.querySelector('.dns-config-grid').classList.toggle('has-adguard', enabled);
+  const availability = document.getElementById('adguard-dns-availability');
+  availability.hidden = !local && !adGuardChecking;
+  availability.classList.toggle('failed', !available && !adGuardChecking);
+  availability.classList.toggle('warning', adGuardChecking);
+  text(document.getElementById('adguard-dns-availability-label'), adGuardChecking ? 'Checking AdGuard Home…' : available ? 'Available' : 'Unavailable');
+  adGuardCheckButton.hidden = available;
+  adGuardCheckButton.disabled = adGuardChecking;
+  document.getElementById('adguard-external-note').hidden = local;
+  settingsControl('adguard-local').hidden = !local;
+  settingsControl('adguard-external').hidden = local;
+  for (const [name, visible] of [['adguard-local-port', local], ['adguard-host', !local], ['adguard-external-port', !local]]) {
+    settingsControl(name).disabled = !enabled || !visible;
+  }
+  settingsControl('adguard-host').required = enabled && !local;
+  settingsControl('adguard-local-port').required = enabled && local;
+}
+
+for (const [id, key, read] of [
+  ['web-port-settings-form', 'webPort', () => ({ panelWebPort: settingsControl('panel-port').valueAsNumber })],
+  ['adguard-settings-form', 'adGuard', () => ({ adGuard: {
+    mode: adGuardModeControl.value,
+    defaultForClients: defaultDnsControl.value === 'adguard',
+    localPort: adGuardModeControl.value === 'local' ? settingsControl('adguard-local-port').valueAsNumber : savedAdGuard().localPort,
+    externalHost: settingsControl('adguard-host').value.trim(),
+    externalPort: settingsControl('adguard-external-port').valueAsNumber || null,
+  } })],
+]) {
+  const form = document.getElementById(id);
+  const message = form.querySelector('[role="status"]');
+  const markDirty = event => {
+    if (event.target === adGuardEnabledControl) return;
+    settingsDirty[key] = true;
+    updateAdGuardFields();
+  };
+  form.addEventListener('input', markDirty);
+  form.addEventListener('change', markDirty);
+  form.addEventListener('submit', async event => {
+    event.preventDefault();
+    const button = form.querySelector('[type="submit"]');
+    button.disabled = true;
+    try {
+      const body = read();
+      if (key === 'webPort') {
+        if (!lastData?.status.panelPortApplyEnabled) {
+          text(message, 'Automatic port changes are unavailable');
+          return;
+        }
+        const port = body.panelWebPort;
+        if (port === lastData.status.panelWebPortActive) return;
+        const url = new URL(location.href);
+        url.port = String(port);
+        if (!await confirmAction('Change web panel port',
+          'Applying the new port recreates the VPN container and briefly interrupts VPN connections. Then open the panel at {url}. If using an SSH tunnel, update its port forwarding.',
+          'Apply new port', { url: url.href, portLink: url.href })) return;
+        await request('/api/settings/panel-port', { method: 'POST', body: JSON.stringify({ port, confirm: true }) });
+        renderPortLink(message, t('Port change queued. Open {url} after the VPN reconnects.', { url: url.href }), url.href);
+        return;
+      }
+      const saved = savedAdGuard();
+      const changes = Object.fromEntries(Object.entries(body.adGuard).filter(([field, value]) => value !== saved[field]));
+      await saveAdGuard(changes, false, Object.hasOwn(changes, 'defaultForClients'));
+    } catch (error) {
+      text(message, error.message);
+    } finally { button.disabled = false; }
+  });
+}
+
 function renderGuiSettings(value) {
   if (!value) return;
+  const status = lastData?.status;
+  const activePort = status?.panelWebPortActive || 51821;
+  if (!settingsDirty.webPort) settingsControl('panel-port').value = activePort;
+  if (!settingsDirty.adGuard) {
+    const config = value.adGuard;
+    adGuardEnabledControl.checked = config?.enabled ?? Boolean(status?.adGuardLocalAvailable);
+    defaultDnsControl.value = config?.defaultForClients ? 'adguard' : 'standard';
+    adGuardModeControl.value = config?.mode || 'local';
+    settingsControl('adguard-local-port').value = config?.localPort || 3000;
+    settingsControl('adguard-host').value = config?.externalHost || '';
+    settingsControl('adguard-external-port').value = config?.externalPort || '';
+    updateAdGuardFields();
+  }
   if (!settingsDirty.server) {
     elements['settings-server-name'].value = value.serverName;
     elements['settings-panel-name'].value = value.panelName || '';
@@ -2310,6 +2701,7 @@ function renderGuiSettings(value) {
   if (!settingsDirty.dns && document.activeElement?.closest('#dns-settings-form') === null) {
     dnsDraft = [...value.dnsUpstreams]; renderDnsDraft();
   }
+  testDnsOnFirstOpen();
 }
 for (const [form, key] of [['server-settings-form','server'], ['dns-settings-form','dns'], ['qr-settings-form','qr']]) {
   elements[form].addEventListener('input', () => { settingsDirty[key] = true; });
@@ -2329,7 +2721,7 @@ for (const [form, key] of [['server-settings-form','server'], ['dns-settings-for
 }
 elements['dns-add'].addEventListener('click', () => { if (dnsDraft.length < 8) { dnsDraft.push(''); settingsDirty.dns = true; renderDnsDraft(); elements['dns-settings-rows'].lastElementChild.querySelector('input').focus(); } });
 elements['dns-test'].addEventListener('click', async () => {
-  if (!validateDnsDraft()) return;
+  if (dnsTesting || !validateDnsDraft()) return;
   dnsTestResults = null; dnsTesting = true; renderDnsTestResults(); elements['dns-test'].disabled = true; text(elements['dns-settings-message'], '');
   try {
     const { results } = await request('/api/settings/dns/test', { method: 'POST', body: JSON.stringify({ servers: dnsDraft }) });

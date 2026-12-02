@@ -1,5 +1,14 @@
 [
   [
+    "2.8.0",
+    [
+      "Optional AdGuard Home integration with a default DNS mode and individual profile overrides.",
+      "Unified DNS settings, live availability checks and a DNS status card.",
+      "Private DNS-over-HTTPS with certificate verification, connection reuse and stable ClientIDs.",
+      "Editable web panel port where supported by the host, plus improved tunnel handshake status for keepalive ranges."
+    ]
+  ],
+  [
     "2.7.1",
     [
       "Route diagnostics for every enabled client profile, with the selected exit and the routing decision.",

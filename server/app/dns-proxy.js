@@ -3,6 +3,7 @@
 const crypto = require('node:crypto');
 const dgram = require('node:dgram');
 const net = require('node:net');
+const https = require('node:https');
 
 const LIMITS = Object.freeze({
   pending: 256, perClient: 16, connections: 128, connectionsPerClient: 8,
@@ -139,6 +140,10 @@ class DnsPolicyProxy {
   constructor(routing, options = {}) {
     this.routing = routing;
     this.onAnswer = options.onAnswer;
+    this.socketForClient = options.socketForClient;
+    this.adGuardClientId = options.adGuardClientId;
+    this.adGuardSocket = options.adGuardSocket;
+    this.adGuardAgent = new https.Agent({ keepAlive: true, maxSockets: 32, maxFreeSockets: 8, ca: options.adGuardCa, servername: 'adguard.internal' });
     this.limits = { ...LIMITS, ...options.limits };
     this.host = options.host ?? '0.0.0.0';
     this.port = options.port ?? 53;
@@ -152,7 +157,7 @@ class DnsPolicyProxy {
     this.exchanges = new Set();
   }
 
-  forward(query, transport = 'udp', upstream = this.routing.dnsUpstream) {
+  forward(query, transport = 'udp', upstream = this.routing.dnsUpstream, socketPath = '') {
     const outgoing = Buffer.from(query);
     outgoing.writeUInt16BE(crypto.randomInt(65536));
     return new Promise((resolve, reject) => {
@@ -190,7 +195,7 @@ class DnsPolicyProxy {
           const response = buffer.subarray(2, length + 2);
           try { inspectDns(outgoing, response); if (![0, 3].includes(response.readUInt16BE(2) & 15)) throw new Error('DNS upstream error'); finish(null, response); } catch (error) { finish(error); }
         });
-        socket.connect(this.upstreamPort, upstream, () => {
+        socket.connect(socketPath ? { path: socketPath } : { port: this.upstreamPort, host: upstream }, () => {
           if (finished) return;
           const prefix = Buffer.alloc(2);
           prefix.writeUInt16BE(outgoing.length);
@@ -210,6 +215,50 @@ class DnsPolicyProxy {
     });
   }
 
+  forwardAdGuard(query, id) {
+    const outgoing = Buffer.from(query);
+    outgoing.writeUInt16BE(crypto.randomInt(65536));
+    return new Promise((resolve, reject) => {
+      const request = https.request({
+        socketPath: this.adGuardSocket, agent: this.adGuardAgent,
+        path: '/dns-query/' + encodeURIComponent(id), method: 'POST',
+        headers: { 'Content-Type': 'application/dns-message', 'Accept': 'application/dns-message', 'Content-Length': outgoing.length },
+      }, response => {
+        if (response.statusCode !== 200 || response.headers['content-type'] !== 'application/dns-message') {
+          response.destroy();
+          return request.destroy(new Error('Invalid AdGuard DNS response'));
+        }
+        let size = 0;
+        const chunks = [];
+        response.on('error', error => request.destroy(error));
+        response.on('data', chunk => {
+          size += chunk.length;
+          if (size > 65535) return request.destroy(new Error('AdGuard DNS response too large'));
+          chunks.push(chunk);
+        });
+        response.on('end', () => {
+          try {
+            const answer = Buffer.concat(chunks, size);
+            inspectDns(outgoing, answer);
+            if (![0, 3].includes(answer[3] & 15)) throw new Error('AdGuard DNS upstream error');
+            answer.writeUInt16BE(query.readUInt16BE(0));
+            finish(null, answer);
+          } catch (error) { finish(error); }
+        });
+      });
+      const cancel = () => request.destroy(new Error('DNS proxy stopped'));
+      const timer = setTimeout(() => request.destroy(new Error('AdGuard DNS timeout')), this.limits.timeoutMs);
+      const finish = (error, answer) => {
+        clearTimeout(timer);
+        this.exchanges.delete(cancel);
+        if (error) reject(error); else resolve(answer);
+      };
+      this.exchanges.add(cancel);
+      request.once('error', error => finish(error));
+      request.end(outgoing);
+    });
+  }
+
   async resolve(query, client = 'local', transport = 'udp') {
     inspectQuery(query);
     const count = this.clients.get(client) || 0;
@@ -221,7 +270,14 @@ class DnsPolicyProxy {
     try {
       let response;
       let lastError;
-      for (const upstream of [...(this.routing.dnsUpstreams || [this.routing.dnsUpstream])]) {
+      const socketPath = this.socketForClient?.(client);
+      if (socketPath) {
+        const id = this.adGuardClientId?.(client);
+        response = id && this.adGuardSocket
+          ? await this.forwardAdGuard(query, id)
+          : await this.forward(query, 'tcp', undefined, socketPath);
+      }
+      for (const upstream of response ? [] : (this.routing.dnsUpstreams || [this.routing.dnsUpstream])) {
         if (this.stopping) throw new Error('DNS proxy stopped');
         try { response = await this.forward(query, transport, upstream); break; }
         catch (error) { lastError = error; }
@@ -328,6 +384,7 @@ class DnsPolicyProxy {
 
   async stop() {
     this.stopping = true;
+    this.adGuardAgent.destroy();
     for (const cancel of this.exchanges) cancel();
     for (const socket of this.connections) socket.destroy();
     if (this.udp) { try { this.udp.close(); } catch (_) { /* Not bound. */ } }

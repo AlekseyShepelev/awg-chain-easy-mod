@@ -8,7 +8,7 @@ const fsp = require('node:fs/promises');
 const path = require('node:path');
 const { isIP, isIPv6 } = require('node:net');
 const { execFile, spawn, spawnSync } = require('node:child_process');
-const { listenPort, portRange, withListenPort, connectionStatus } = require('./connections');
+const { listenPort, portRange, withListenPort, parseUpstreamKeepalive, connectionStatus } = require('./connections');
 const { UpstreamNetwork, chooseTransit, stopProcess, alive } = require('./upstream-network');
 const { normalizeFailover, FailoverState, probeUpstream, failoverPriority, priorityFromConfig,
   withPriorityComment, failoverCandidates, withFailoverConfig, migrateFailover } = require('./failover');
@@ -124,7 +124,7 @@ function shellNftString(value) {
 }
 
 class RoutingManager {
-  constructor({ inboundInterfaces, downstreamNetworks, downstreamAddresses, directClientAddresses = () => [], clientRoutes = () => [], mtu, dnsUpstream, dnsUpstreams, dnsTtlMin, dnsTtlMax, inboundPorts = [53, 51820, 51822, 51823], upstreamPorts = portRange() }) {
+  constructor({ inboundInterfaces, downstreamNetworks, downstreamAddresses, directClientAddresses = () => [], clientRoutes = () => [], adGuardForClient = client => client.dnsFilter === 'adguard', mtu, dnsUpstream, dnsUpstreams, dnsTtlMin, dnsTtlMax, inboundPorts = [53, 51820, 51822, 51823], upstreamPorts = portRange() }) {
     this.inboundInterfaces = inboundInterfaces;
     this.inboundPorts = inboundPorts;
     this.upstreamPorts = upstreamPorts;
@@ -132,6 +132,7 @@ class RoutingManager {
     this.downstreamAddresses = downstreamAddresses;
     this.directClientAddresses = directClientAddresses;
     this.clientRoutes = clientRoutes;
+    this.adGuardForClient = adGuardForClient;
     this.mtu = mtu;
     this.dnsUpstream = dnsUpstream;
     this.dnsUpstreams = dnsUpstreams || [dnsUpstream];
@@ -507,13 +508,18 @@ class RoutingManager {
   }
 
   clientSourceSets() {
-    const sets = { direct_clients_v4: this.directAddresses(), blocked_clients_v4: [], policy_pinned_clients_v4: [] };
+    const sets = { direct_clients_v4: this.directAddresses(), blocked_clients_v4: [], adguard_clients_v4: [], policy_pinned_clients_v4: [] };
     for (let slot = 0; slot < MAX_UPSTREAMS; slot++) {
       sets[`client_upstream_${slot}`] = [];
       sets[`policy_client_upstream_${slot}`] = [];
     }
     for (const client of this.clientRoutes()) {
-      if (client.enabled === false || !['direct', 'upstream'].includes(client.egress)) continue;
+      if (client.enabled === false) continue;
+      if (this.adGuardForClient(client)) {
+        if (ipv4ToNumber(client.address) === null) throw new Error('Invalid client IPv4 address');
+        sets.adguard_clients_v4.push(client.address);
+      }
+      if (!['direct', 'upstream'].includes(client.egress)) continue;
       if (ipv4ToNumber(client.address) === null) throw new Error('Invalid client IPv4 address');
       if (client.egress === 'direct') sets.direct_clients_v4.push(client.address);
       else {
@@ -600,8 +606,8 @@ class RoutingManager {
       `        iifname ${shellNftString(interfaceName)} ip saddr @blocked_clients_v4 udp dport 53 drop`,
       `        iifname ${shellNftString(interfaceName)} ip saddr @blocked_clients_v4 tcp dport 53 drop`,
       ...Array.from({ length: MAX_UPSTREAMS }, (_, slot) => [
-        `        iifname ${shellNftString(interfaceName)} ip saddr @client_upstream_${slot} udp dport 53 dnat ip to ${this.dnsUpstream}:53`,
-        `        iifname ${shellNftString(interfaceName)} ip saddr @client_upstream_${slot} tcp dport 53 dnat ip to ${this.dnsUpstream}:53`,
+        `        iifname ${shellNftString(interfaceName)} ip saddr @client_upstream_${slot} ip saddr != @adguard_clients_v4 udp dport 53 dnat ip to ${this.dnsUpstream}:53`,
+        `        iifname ${shellNftString(interfaceName)} ip saddr @client_upstream_${slot} ip saddr != @adguard_clients_v4 tcp dport 53 dnat ip to ${this.dnsUpstream}:53`,
       ]).flat(),
       `        iifname ${shellNftString(interfaceName)} udp dport 53 redirect to :53`,
       `        iifname ${shellNftString(interfaceName)} tcp dport 53 redirect to :53`,
@@ -962,7 +968,8 @@ class RoutingManager {
       await this.validateWithAwgQuick(config);
       const slot = this.allocateSlot();
       const id = crypto.randomUUID();
-      const upstream = { id, name: cleanName, protocol: details.protocol, enabled: true, failoverPriority: priority, slot, interface: `au${slot}`, table: 201 + slot, mark: `0x${(0x201 + slot).toString(16)}`, createdAt: new Date().toISOString() };
+      const now = new Date().toISOString();
+      const upstream = { id, name: cleanName, protocol: details.protocol, enabled: true, failoverPriority: priority, slot, interface: `au${slot}`, table: 201 + slot, mark: `0x${(0x201 + slot).toString(16)}`, createdAt: now, initialTrafficResetAt: now };
       await atomicWrite(this.configPath(id), config.endsWith('\n') ? config : `${config}\n`);
       this.state.upstreams[id] = upstream;
       await this.save();
@@ -1116,7 +1123,7 @@ class RoutingManager {
           const fields = peer.split('\t');
           if (fields.length < 8) throw new Error('Incomplete peer status');
           stats = { latestHandshakeAt: fields[4] === '0' ? null : new Date(Number(fields[4]) * 1000).toISOString(),
-            transferRx: Number(fields[5] || 0), transferTx: Number(fields[6] || 0), persistentKeepalive: listenPort(fields[7] === 'off' ? 0 : fields[7]) };
+            transferRx: Number(fields[5] || 0), transferTx: Number(fields[6] || 0), persistentKeepalive: parseUpstreamKeepalive(fields[7]) };
           endpoint = fields[2] === '(none)' ? null : fields[2];
           readable = true;
         }
@@ -1197,7 +1204,8 @@ class RoutingManager {
   upstreamStats(upstream) {
     const raw = this.readUpstreamStats(upstream);
     const totals = this.upstreamStatistics?.values(this.upstreamIdentity(upstream));
-    return totals ? { ...raw, transferRx: totals.transferRx, transferTx: totals.transferTx, trafficResetAt: totals.trafficResetAt } : raw;
+    return { ...raw, ...(totals ? { transferRx: totals.transferRx, transferTx: totals.transferTx } : {}),
+      trafficResetAt: totals?.trafficResetAt || upstream.initialTrafficResetAt || null };
   }
 
   snapshot() {

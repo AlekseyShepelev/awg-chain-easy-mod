@@ -2,7 +2,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { listenPort, portRange, reverseInitiation, peerConnectionLines, withListenPort, connectionStatus } = require('../app/connections');
+const { listenPort, portRange, reverseInitiation, peerConnectionLines, withListenPort, parseUpstreamKeepalive, connectionStatus } = require('../app/connections');
 
 test('published ranges and fixed ports reject invalid and excessively broad allocations', () => {
   assert.deepEqual(portRange('54323-54330'), [54323, 54324, 54325, 54326, 54327, 54328, 54329, 54330]);
@@ -32,6 +32,7 @@ test('port edits preserve the rest of the imported profile', () => {
   assert.ok(changed.includes('ListenPort = 54323\n'));
   assert.equal(withListenPort(changed, 0), withListenPort(config, 0));
   assert.ok(changed.includes('[Peer]\nEndpoint = example.com:51820'));
+  assert.ok(withListenPort(config + 'PersistentKeepalive = 25-35\n', 54323).includes('PersistentKeepalive = 25-35'));
 });
 
 test('connection health distinguishes idle, stale, starting, and unreadable peers', () => {
@@ -50,4 +51,18 @@ test('connection health distinguishes idle, stale, starting, and unreadable peer
   assert.equal(connectionStatus({ ...base, status: 'error' }), 'unavailable');
   assert.equal(connectionStatus({ ...old, persistentKeepalive: 600 }), 'connected');
   assert.equal(connectionStatus({ ...old, persistentKeepalive: 25, rekeyAfterTime: 600 }), 'connected');
+});
+
+test('upstream keepalive ranges preserve fresh handshakes and use the upper bound', () => {
+  assert.equal(parseUpstreamKeepalive('off'), 0);
+  assert.equal(parseUpstreamKeepalive('25'), 25);
+  assert.equal(parseUpstreamKeepalive('25-35'), 35);
+  for (const value of ['future', '35-25', '25-65536']) assert.equal(parseUpstreamKeepalive(value), null);
+  const now = 2_000_000;
+  const status = (age, keepalive) => connectionStatus({ status: 'up', now,
+    latestHandshakeAt: new Date(now - age).toISOString(), persistentKeepalive: parseUpstreamKeepalive(keepalive) });
+  assert.equal(status(20_000, 'future'), 'connected');
+  assert.equal(status(190_000, 'future'), 'unknown');
+  assert.equal(status(190_000, '25-90'), 'connected');
+  assert.equal(status(271_000, '25-90'), 'stale');
 });
