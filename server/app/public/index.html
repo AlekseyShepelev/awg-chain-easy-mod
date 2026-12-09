@@ -8,8 +8,8 @@
   <link rel="icon" href="/favicon.svg?v=20261118" type="image/svg+xml">
   <link rel="alternate icon" href="/favicon.ico?v=20261118" sizes="16x16 32x32 48x48">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=20261118">
-  <link rel="stylesheet" href="/styles.css?v=2.8.0">
-  <script defer src="/app.js?v=2.8.0"></script>
+  <link rel="stylesheet" href="/styles.css?v=2.9.0">
+  <script defer src="/app.js?v=2.9.0"></script>
 </head>
 <body>
   <header class="global-header">
@@ -192,7 +192,7 @@
 
 
         <section class="resource-section" aria-labelledby="policies-title">
-          <div class="section-heading"><div><h2 id="policies-title">Routing policies</h2><p>Website rules apply on a new DNS lookup. If a site still uses its old route after a rule change, reconnect the VPN on your device.</p></div><div class="routing-header-actions"><p id="policies-summary"></p><button id="new-policy-button" class="button primary compact" type="button">New policy</button><div class="segmented-switch policy-mode-buttons" role="group" aria-label="Routing policies"><button id="policies-enable" class="button primary compact" type="button" aria-pressed="true">Enable</button><button id="policies-disable" class="button secondary compact" type="button" aria-pressed="false">Disable</button></div></div></div><p class="policy-switch-hint">Switching policies may interrupt automatic-mode client connections. Individual rule settings are preserved.</p>
+          <div class="section-heading"><div><h2 id="policies-title">Routing policies</h2><p>Website rules apply on a new DNS lookup. If a site still uses its old route after a rule change, reconnect the VPN on your device.</p></div><div class="routing-header-actions"><p id="policies-summary"></p><button id="route-preview-open" class="button secondary compact" type="button"></button><button id="new-policy-button" class="button primary compact" type="button">New policy</button><div class="segmented-switch policy-mode-buttons" role="group" aria-label="Routing policies"><button id="policies-enable" class="button primary compact" type="button" aria-pressed="true">Enable</button><button id="policies-disable" class="button secondary compact" type="button" aria-pressed="false">Disable</button></div></div></div><p class="policy-switch-hint">Switching policies may interrupt automatic-mode client connections. Individual rule settings are preserved.</p>
           <div class="table-wrap">
             <table>
               <thead><tr><th scope="col"><button type="button" class="client-sort" data-table-sort="policies-title" data-sort-key="priority"><span>Priority</span><span class="client-sort-indicator" aria-hidden="true"></span></button></th><th scope="col"><button type="button" class="client-sort" data-table-sort="policies-title" data-sort-key="name"><span>Name</span><span class="client-sort-indicator" aria-hidden="true"></span></button></th><th>Matches</th><th scope="col"><button type="button" class="client-sort" data-table-sort="policies-title" data-sort-key="destination"><span>Destination</span><span class="client-sort-indicator" aria-hidden="true"></span></button></th><th scope="col"><button type="button" class="client-sort" data-table-sort="policies-title" data-sort-key="status"><span>Status</span><span class="client-sort-indicator" aria-hidden="true"></span></button></th><th class="actions-column">Actions</th></tr></thead>
@@ -218,6 +218,36 @@
           <p id="server-settings-message" role="status"></p>
           <div><button class="button primary" type="submit">Save</button></div>
         </form>
+      </section>
+      <section class="create-panel" id="geoip-settings">
+        <div class="section-heading route-mode-heading settings-section-heading">
+          <div><h2>GeoIP</h2><p id="geoip-settings-note"></p></div>
+        </div>
+        <div class="geoip-body">
+          <div id="geoip-status" class="geoip-status" aria-live="polite"></div>
+          <button type="button" class="button secondary" id="geoip-refresh" data-geo-action="check"></button>
+        </div>
+        <div class="table-wrap geoip-sources">
+          <table class="geoip-table">
+            <thead><tr><th id="geoip-col-scope" scope="col"></th><th id="geoip-col-installed" scope="col"></th><th id="geoip-col-source" scope="col"></th><th id="geoip-col-action" scope="col"></th></tr></thead>
+            <tbody id="geoip-sources"></tbody>
+          </table>
+          <div id="geoip-retry"></div>
+        </div>
+        <div class="geoip-body geoip-schedule-summary">
+          <span id="geoip-summary"></span>
+          <button type="button" class="button secondary compact" id="geoip-edit" aria-controls="geoip-schedule" aria-expanded="false"></button>
+        </div>
+        <form id="geoip-schedule" class="geoip-schedule-editor" hidden>
+          <label class="inline-toggle"><input type="checkbox" id="geoip-auto"><span id="geoip-auto-label"></span></label>
+          <fieldset id="geoip-auto-fields" class="geoip-auto-fields">
+            <label class="field"><span id="geoip-scope-label"></span><select id="geoip-scope"></select></label>
+            <label class="field"><span id="geoip-day-label"></span><select id="geoip-day"></select></label>
+            <label class="field"><span id="geoip-time-label"></span><input type="time" id="geoip-time" required></label>
+          </fieldset>
+          <button class="button primary compact" id="geoip-save" type="submit"></button>
+        </form>
+        <div id="geoip-schedule-message" role="status"></div>
       </section>
       <section class="create-panel dns-config" aria-labelledby="dns-config-title">
         <div class="dns-config-grid">
@@ -301,6 +331,7 @@
           <li>Status dashboard with incoming VPN, failover order, client totals by protocol, routing rules and DNS proxy.</li>
           <li>Panel access over the VPN can be enabled per client profile.</li>
           <li>Optional AdGuard Home filtering with per-profile overrides, DNS status and private per-client query accounting.</li>
+          <li>IPv4 GeoIP rules, route preview, and database updates without a VPN restart.</li>
           <li>Per-client routing with optional destination rules for pinned tunnels.</li>
           <li>IPv6 upstream endpoints, priority-based failover and tunnel diagnostics.</li>
           <li>Unified export of .conf, vpn:// and QR codes, including the Amnezia format.</li>
@@ -333,6 +364,18 @@
           <p id="upstream-error" class="form-error" role="alert"></p>
         </dialog>
 
+        <dialog id="route-preview-dialog" class="dialog footer-dialog routing-editor-dialog">
+          <div class="section-heading"><h2 id="route-preview-title"></h2></div>
+          <form id="route-preview-form" class="stack-form">
+            <div class="policy-match-grid">
+              <div class="field"><label for="route-preview-host" id="route-preview-host-label"></label><input id="route-preview-host" required maxlength="253"></div>
+              <div class="field"><label for="route-preview-client" id="route-preview-client-label"></label><select id="route-preview-client" required></select></div>
+            </div>
+            <p id="route-preview-note" class="secondary-value"></p>
+            <div id="route-preview-result" class="table-wrap" aria-live="polite"></div>
+            <div class="confirmation-actions modal-footer"><button id="route-preview-close" class="button secondary" type="button"></button><button id="route-preview-submit" class="button primary" type="submit"></button></div>
+          </form>
+        </dialog>
         <dialog id="policy-create-panel" class="dialog footer-dialog routing-editor-dialog" aria-labelledby="policy-create-title">
           <div class="section-heading">
             <div><h2 id="policy-create-title">New destination policy</h2><p>Lower priority numbers are evaluated first.</p></div>
@@ -342,8 +385,17 @@
             <div class="field"><label for="policy-name">Name</label><input id="policy-name" maxlength="64" required></div>
             <div class="field"><label for="policy-priority">Priority</label><input id="policy-priority" type="number" min="1" max="10000" value="100" required></div>
             <div class="field"><label for="policy-route">Destination</label><select id="policy-route" required></select></div>
-            <div class="field wide"><label for="policy-domains">Domains</label><textarea id="policy-domains" rows="4" placeholder="example.com&#10;*.example.net" spellcheck="false"></textarea></div>
-            <div class="field wide"><label for="policy-networks">IPv4 networks</label><textarea id="policy-networks" rows="4" placeholder="203.0.113.0/24&#10;198.51.100.20/32" spellcheck="false"></textarea></div>
+            <div class="field wide policy-match-grid">
+              <div class="policy-match-left">
+            <div class="field"><label for="policy-domains">Domains</label><textarea id="policy-domains" rows="4" placeholder="example.com&#10;*.example.net" spellcheck="false"></textarea></div>
+              <div class="field"><label for="policy-networks">IPv4 networks</label><textarea id="policy-networks" rows="4" placeholder="203.0.113.0/24&#10;198.51.100.20/32" spellcheck="false"></textarea></div>
+              </div>
+              <div class="field policy-geo-field"><label for="policy-geo-search">GeoIP</label>
+                <input id="policy-geo-search" type="search" autocomplete="off">
+                <select id="policy-geo-options" aria-label="GeoIP" size="3"></select>
+                <div id="policy-geo-selected" class="policy-geo-selected"></div>
+              </div>
+            </div>
 
           <div class="confirmation-actions modal-footer"><button id="cancel-policy-button" class="button secondary" type="button">Cancel</button><button id="policy-submit-button" class="button primary" type="submit">Create policy</button></div></form>
           <p id="policy-error" class="form-error" role="alert"></p>

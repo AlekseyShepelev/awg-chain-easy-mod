@@ -1,5 +1,14 @@
 [
   [
+    "2.9.0",
+    [
+      "Route IPv4 destinations by country using GeoIP rules, alongside domains and IPv4 networks.",
+      "Preview the expected route for a domain or IPv4 address and a selected VPN profile.",
+      "Check and update RU or the full IPv4 database in Settings. Schedule automatic updates and apply new ranges without restarting VPN.",
+      "Keep the current panel tab when refreshing the page."
+    ]
+  ],
+  [
     "2.8.0",
     [
       "Optional AdGuard Home integration with a default DNS mode and individual profile overrides.",

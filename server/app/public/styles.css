@@ -979,3 +979,34 @@ dialog#failover-settings { margin: auto; }
 .overview-dns-filter { width: 100%; }
 .overview-dns-divider { border-top: 1px solid var(--color-line); padding-top: var(--space-2); }
 .overview-dns-warning { color: var(--color-warning); }
+
+.policy-match-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); }
+.policy-geo-selected { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+@media (max-width: 600px) {
+  .policy-match-grid { grid-template-columns: 1fr; }
+}
+
+.policy-match-left { display: grid; gap: var(--space-3); }
+.policy-geo-field { display: flex; flex-direction: column; min-width: 0; gap: var(--space-2); }
+.policy-geo-field select { flex: 1; }
+
+.geoip-body { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: var(--space-3); }
+.geoip-status { flex: 1 1 230px; overflow-wrap: anywhere; padding-top: var(--space-2); }
+.geoip-warning { color: var(--color-danger); margin: var(--space-2) 0 0; }
+.geoip-sources { margin-top: var(--space-2); }
+.geoip-table th, .geoip-table td { padding: var(--space-2) var(--space-3); }
+.geoip-table tbody th { background: transparent; color: var(--color-text); text-transform: none; letter-spacing: normal; font-size: inherit; }
+.geoip-table tbody tr:last-child th { border-bottom: 0; }
+.geoip-table th:last-child, .geoip-table td:last-child { text-align: right; }
+.geoip-schedule-summary { align-items: center; border-top: 1px solid var(--color-line); margin-top: var(--space-2); padding-top: var(--space-2); }
+.geoip-schedule-editor:not([hidden]) { display: flex; flex-wrap: wrap; align-items: end; gap: var(--space-3); margin-top: var(--space-2); }
+.geoip-auto-fields { flex: 1 1 400px; border: 0; padding: 0; margin: 0; min-width: 0; display: grid; gap: var(--space-2); grid-template-columns: repeat(auto-fit,minmax(min(120px,100%),1fr)); }
+.geoip-auto-fields:disabled { opacity: .55; }
+#geoip-auto { width: auto; min-height: 0; }
+#geoip-settings > .geoip-body { margin-top: 10px; align-items: center; }
+#geoip-settings > .geoip-body > .geoip-status { padding-top: 0; }
+.geoip-schedule-editor > .inline-toggle, .geoip-schedule-editor > #geoip-save { align-self: end; min-height: var(--control-height); }
+.geoip-schedule-editor > .inline-toggle { display: flex; align-items: center; }
+.geoip-installed .status-badge { margin-inline-start: var(--space-1); }
+.geoip-snackbar-stack { display: flex; flex-direction: column; align-items: flex-end; gap: var(--space-2); position: fixed; z-index: 20; inset-inline-end: var(--space-4); bottom: var(--space-4); max-width: calc(100vw - 32px); max-height: calc(100dvh - 32px); overflow-y: auto; }
+.geoip-snackbar { display: flex; flex-shrink: 0; align-items: center; gap: var(--space-3); overflow-wrap: anywhere; padding: var(--space-2) var(--space-3); border: 1px solid var(--color-line); border-radius: var(--radius-control); background: var(--color-panel); color: var(--color-text); box-shadow: 0 4px 18px #0005; }

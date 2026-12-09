@@ -592,3 +592,11 @@ Known review items include the upstream keepalive-range parser (a range such as
 IPv4-only routing, the first-resolver-only pinned DNS path, local topology wording
 in translations, and the absence of a broad filesystem/network transaction
 across all configuration mutations.
+
+## GeoIP and route preview
+
+IPv4 routing policies can match destination countries. Check route shows the predicted egress for a domain or IPv4 address and a selected client. GeoIP is optional. On a Linux host with systemd, run after starting the container:
+
+    sudo bash server/host/geoip/install.sh /absolute/path/to/config awg-chain-easy
+
+Pass the actual host directory mounted at /etc/wireguard and the container name if customized. The installer initializes the IPv4 database from IPdeny. Settings → GeoIP supports metadata checks, RU or full downloads and schedules. New ranges are applied without restarting VPN.

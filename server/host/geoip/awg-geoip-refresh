@@ -1,0 +1,196 @@
+#!/usr/bin/python3
+import os
+import concurrent.futures
+import fcntl
+import ipaddress
+import json
+import re
+import subprocess
+import sys
+import tarfile
+import tempfile
+from datetime import datetime
+from email.utils import parsedate_to_datetime
+from pathlib import Path
+from zoneinfo import ZoneInfo
+
+ROOT = Path(os.environ['AWG_GEOIP_DIR'])
+BASE = 'https://www.ipdeny.com/ipblocks/data/countries/'
+FILES = {'ru': 'ru.zone', 'all': 'all-zones.tar.gz'}
+TZ = ZoneInfo('Europe/Moscow')
+DEFAULT = {'enabled': True, 'scope': 'all', 'day': 6, 'time': '04:45'}
+
+
+def read(name, default):
+    try:
+        return json.loads((ROOT / name).read_text())
+    except (OSError, ValueError):
+        return default
+
+
+def put(name, data):
+    with tempfile.NamedTemporaryFile(dir=ROOT, delete=False) as f:
+        f.write(data)
+        tmp = Path(f.name)
+    tmp.chmod(0o644)
+    tmp.replace(ROOT / name)
+
+
+def save(name, value):
+    put(name, json.dumps(value).encode())
+
+
+def fetch(scope, path=None):
+    cmd = ['curl', '-4', '-fsSL', '--connect-timeout', '8', '--max-time', '35',
+           '--speed-limit', '256', '--speed-time', '12', '--retry', '1']
+    cmd += ['-I'] if path is None else ['-D', '-', '-o', str(path), '--max-filesize', '8000000']
+    headers = subprocess.check_output(cmd + [BASE + FILES[scope]], text=True, timeout=82)
+    headers = headers.strip().replace('\r', '').split('\n\n')[-1]
+    fields = dict((k.lower(), v.strip()) for k, v in
+                  (line.split(':', 1) for line in headers.splitlines() if ':' in line))
+    date = fields.get('last-modified')
+    size = fields.get('content-length')
+    return {'date': parsedate_to_datetime(date).isoformat() if date else None,
+            'size': int(size) if size and size.isdigit() else None}
+
+
+def probe(scope):
+    try:
+        return fetch(scope)
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return {'error': True}
+
+
+def ranges(data):
+    nets = [ipaddress.IPv4Network(x) for x in data.decode('ascii').split()]
+    if not nets or any(x.prefixlen == 0 for x in nets):
+        raise ValueError('Invalid zone')
+    return ''.join(f'{net}\n' for net in ipaddress.collapse_addresses(nets)).encode()
+
+
+def load(scope, path):
+    if scope == 'ru':
+        zones = {'ru.zone': ranges(path.read_bytes())}
+        if zones['ru.zone'].count(b'\n') < 100:
+            raise ValueError('Incomplete RU zone')
+        return zones
+    zones = {}
+    with tarfile.open(path) as archive:
+        for entry in archive:
+            name = entry.name.removeprefix('./')
+            if not entry.isfile() or not re.fullmatch(r'[a-z]{2}[.]zone', name):
+                continue
+            if name in zones or entry.size > 5000000:
+                raise ValueError('Invalid archive')
+            zones[name] = ranges(archive.extractfile(entry).read())
+    if len(zones) < 200 or not {'ru.zone', 'us.zone', 'nl.zone', 'fi.zone'} <= zones.keys():
+        raise ValueError('Incomplete archive')
+    return zones
+
+
+def newer(source, installed):
+    return bool(source and installed and datetime.fromisoformat(source) > datetime.fromisoformat(installed))
+
+
+def download(scope, status, bootstrap=False):
+    with tempfile.TemporaryDirectory() as work:
+        path = Path(work) / 'zones'
+        meta = fetch(scope, path)
+        status.setdefault('source', {})[scope] = meta
+        installed = status.get('installed', {}).get(scope)
+        if not bootstrap and (not meta['date'] or not installed):
+            return status, 'unverified'
+        if not bootstrap and not newer(meta['date'], installed):
+            return status, 'unchanged'
+        zones = load(scope, path)
+    keep_ru = scope == 'all' and newer(status.get('installed', {}).get('ru'), meta['date'])
+    if keep_ru:
+        zones.pop('ru.zone', None)
+    changed = False
+    for name, content in zones.items():
+        dest = ROOT / name
+        if not dest.exists() or dest.read_bytes() != content:
+            put(name, content)
+            changed = True
+    dates = status.setdefault('installed', {})
+    dates[scope] = meta['date']
+    # The archive has its own date; it is not the publication date of the standalone RU file.
+    if scope == 'all' and not keep_ru:
+        dates['ru'] = meta['date']
+    status.setdefault('source', {})[scope] = meta
+    if changed or status.get('applyResult') == 'error' or not status.get('appliedAt'):
+        status.update(applyResult='error')
+        save('status.json', status)
+        try:
+            subprocess.run([str(Path(__file__).with_name('awg-geoip-apply'))], check=True, timeout=90)
+        except (OSError, subprocess.SubprocessError):
+            return read('status.json', status), 'apply_error'
+        return read('status.json', status), 'ok'
+    return status, 'unchanged'
+
+
+def main():
+    bootstrap = sys.argv[1:] == ['--bootstrap']
+    request = ROOT / 'update.request'
+    with open('/run/awg-geoip-refresh.lock', 'w') as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        now = datetime.now(TZ)
+        schedule = read('schedule.json', DEFAULT)
+        manual = request.exists()
+        status = read('status.json', {})
+        if not manual and not bootstrap and (not schedule['enabled']
+                           or status.get('autoDay') == now.date().isoformat()):
+            return
+        scope = schedule['scope']
+        action = 'auto'
+        if bootstrap:
+            action = 'bootstrap'
+        elif manual:
+            action = read('update.request', {}).get('action', 'check')
+            if action not in ('check','ru','all','apply'):
+                request.unlink(missing_ok=True)
+                return
+        else:
+            status['autoDay'] = now.date().isoformat()
+        status.update(result='pending', attempt=now.isoformat())
+        save('status.json', status)
+        try:
+            if action == 'check':
+                with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+                    status['source'] = dict(zip(FILES, pool.map(probe, FILES)))
+                result = 'check_error' if any(x.get('error') for x in status['source'].values()) else 'checked'
+                if result == 'checked':
+                    status['checkedAt'] = datetime.now(TZ).isoformat()
+            elif action == 'bootstrap':
+                if any(ROOT.glob('*.zone')):
+                    raise ValueError('GeoIP database already exists')
+                status, result = download('all', status, bootstrap=True)
+            elif action == 'apply':
+                subprocess.run([str(Path(__file__).with_name('awg-geoip-apply'))], check=True, timeout=90)
+                status, result = read('status.json', status), 'ok'
+            else:
+                if action != 'auto':
+                    scope = action
+                if scope not in FILES:
+                    raise ValueError('Invalid action')
+                meta = probe(scope)
+                status.setdefault('source', {})[scope] = meta
+                installed = status.get('installed', {}).get(scope)
+                if meta.get('error') or not meta.get('date') or not installed:
+                    result = 'unverified'
+                elif newer(meta['date'], installed):
+                    status, result = download(scope, status)
+                else:
+                    result = 'unchanged'
+            status['result'] = result
+        except (OSError, ValueError, RuntimeError, tarfile.TarError, subprocess.SubprocessError) as error:
+            print(error, file=sys.stderr)
+            status['result'] = 'apply_error' if action == 'apply' else 'error'
+        finally:
+            save('status.json', status)
+            if manual:
+                request.unlink(missing_ok=True)
+
+
+if __name__ == '__main__':
+    main()

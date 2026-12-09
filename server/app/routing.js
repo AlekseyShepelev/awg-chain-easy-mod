@@ -488,6 +488,17 @@ class RoutingManager {
     return [...networks];
   }
 
+  geoNetworks(code) {
+    if (!/^[A-Z]{2}$/.test(code)) throw httpError('Invalid GeoIP country');
+    try {
+      const blocks = fs.readFileSync(path.join(DATA_DIR, 'geoip', code.toLowerCase() + '.zone'), 'utf8').trim().split(/\s+/);
+      return blocks.map(block => {
+        if (!/^\d{1,3}(\.\d{1,3}){3}\/([1-9]|[12]\d|3[012])$/.test(block)) throw new Error('Invalid GeoIP block');
+        return validateNetwork(block);
+      });
+    } catch { throw httpError('GeoIP data unavailable: ' + code); }
+  }
+
   policyNftSet(policy) {
     const elements = policy.networks.length ? ` elements = { ${policy.networks.join(', ')} };` : '';
     return `set ${policySetName(policy)} { type ipv4_addr; flags interval, timeout;${elements} }`;
@@ -591,8 +602,12 @@ class RoutingManager {
     const pinnedFallback = Array.from({ length: MAX_UPSTREAMS }, (_, slot) =>
       decision(`ip saddr @policy_client_upstream_${slot}`, `0x${(0x201 + slot).toString(16)}`, 2)).join('\n');
     if (ipv4ToNumber(this.dnsUpstream) === null) throw new Error('DNS upstream must be IPv4');
-    const declarations = activePolicies.map((policy) => `    ${this.policyNftSet(policy)}`).join('\n');
-    const classification = activePolicies.map((policy) => decision(`ip daddr @${policySetName(policy)}`, routeMark(policy.route, this.state), this.diagnosticPolicyCode(policy))).join('\n');
+    const countries = [...new Set(activePolicies.flatMap(policy => policy.countries || []))];
+    const geoSets = countries.map(code => '    set geo_' + code + ' { type ipv4_addr; flags interval; auto-merge; elements = { ' + this.geoNetworks(code).join(', ') + ' }; }');
+    const declarations = [...activePolicies.map(policy => '    ' + this.policyNftSet(policy)), ...geoSets].join('\n');
+    const classification = activePolicies.flatMap(policy =>
+      [policySetName(policy), ...(policy.countries || []).map(code => 'geo_' + code)].map(set =>
+        decision('ip daddr @' + set, routeMark(policy.route, this.state), this.diagnosticPolicyCode(policy)))).join('\n');
     const upstreamNat = Object.values(this.state.upstreams).flatMap((upstream) => {
       const network = this.runtime.get(upstream.id)?.network;
       return network ? this.downstreamNetworks.map((source) => `        ip saddr ${source} oifname ${shellNftString(network.device)} snat ip to ${network.transit.router}`) : [];
@@ -934,6 +949,42 @@ class RoutingManager {
     });
   }
 
+  previewRoute(client, addresses, domain) {
+    const contains = (cidr, address) => {
+      const [base, prefix = 32] = cidr.split('/');
+      const size = 2 ** (32 - Number(prefix));
+      return Math.floor(ipv4ToNumber(base) / size) === Math.floor(ipv4ToNumber(address) / size);
+    };
+    const fallback = client.egress === 'upstream' ? { type: 'upstream', upstreamId: client.upstreamId } : this.effectiveDefaultRoute();
+    const policies = Object.values(this.state.policies).filter(p => p.enabled).sort((a,b) => a.priority-b.priority);
+    const domainPolicy = domain ? this.matchingDomainPolicy(domain) : null;
+    const geo = new Map();
+    const system = this.systemDirectNetworks();
+    return addresses.map(address => {
+      if (!client.enabled) return { address, route: { type: 'blocked' }, reason: 'Profile disabled' };
+      if (client.egress === 'direct') return { address, route: { type: 'direct' }, reason: 'Direct profile' };
+      const pinned = client.egress === 'upstream';
+      if (pinned && (!this.state.upstreams[client.upstreamId]?.enabled || this.runtime.get(client.upstreamId)?.status !== 'up'))
+        return { address, route: { type: 'blocked' }, reason: 'Pinned tunnel unavailable' };
+      if (!pinned && system.some(net => contains(net,address))) return { address, route: { type: 'direct' }, reason: 'System destination' };
+      if (this.state.policiesEnabled === false || (pinned && !client.useRoutingPolicies))
+        return { address, route: fallback, reason: this.state.policiesEnabled === false ? 'Routing policies disabled' : 'Profile bypasses policies' };
+      for (const policy of policies) {
+        const matches = [];
+        if (policy === domainPolicy) matches.push('Domain');
+        if (policy.networks.some(net => contains(net,address))) matches.push('IPv4 network');
+        for (const code of policy.countries || []) {
+          if (!geo.has(code)) geo.set(code,this.geoNetworks(code));
+          if (geo.get(code).some(net => contains(net,address))) matches.push('GeoIP: ' + code);
+        }
+        if (matches.length) return { address, route: policy.route, policy: policy.name, priority: policy.priority, matches };
+      }
+      return { address, route: fallback, reason: pinned ? 'Pinned tunnel' : 'Default route' };
+    }).map(row => row.route?.type === 'upstream' &&
+      (!this.state.upstreams[row.route.upstreamId]?.enabled || this.runtime.get(row.route.upstreamId)?.status !== 'up')
+      ? { ...row, route: { type: 'blocked' }, reason: 'Tunnel unavailable' } : row);
+  }
+
   matchingDomainPolicy(domain) {
     return Object.values(this.state.policies)
       .filter((policy) => policy.enabled && policy.domains.some((rule) => domainMatches(rule, domain)))
@@ -1046,9 +1097,11 @@ class RoutingManager {
     if (!Number.isInteger(priority) || priority < 1 || priority > 10000) throw httpError('Policy priority must be between 1 and 10000');
     const domains = [...new Set((Array.isArray(input.domains) ? input.domains : []).map(validateDomain))];
     const networks = [...new Set((Array.isArray(input.networks) ? input.networks : []).map((item) => validateNetwork(String(item).trim())))];
-    if (!domains.length && !networks.length) throw httpError('Policy requires at least one domain or IPv4 network');
+    const countries = [...new Set((Array.isArray(input.countries) ? input.countries : []).map(code => String(code).toUpperCase()))];
+    if (!domains.length && !networks.length && !countries.length) throw httpError('Specify at least one domain, IPv4 network, or GeoIP country');
+    for (const code of countries) this.geoNetworks(code);
     if (Object.values(this.state.policies).some((item) => item.id !== existingId && item.priority === priority)) throw httpError('Policy priority is already used', 409);
-    return { name, priority, domains, networks, route: validateRoute(input.route, this.state), enabled: input.enabled !== false };
+    return { name, priority, domains, networks, countries, route: validateRoute(input.route, this.state), enabled: input.enabled !== false };
   }
 
   async addPolicy(input) {
@@ -1065,7 +1118,7 @@ class RoutingManager {
     return this.enqueue(async () => {
       const existing = this.state.policies[id];
       if (!existing) throw httpError('Policy not found', 404);
-      this.state.policies[id] = { id, ...this.normalizePolicy(input, id), createdAt: existing.createdAt };
+      this.state.policies[id] = { id, ...this.normalizePolicy({ enabled: existing.enabled, ...input }, id), createdAt: existing.createdAt };
       await this.save();
       await this.reconcile();
       return this.state.policies[id];

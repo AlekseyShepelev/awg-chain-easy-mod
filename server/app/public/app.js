@@ -264,6 +264,9 @@
     'Each upstream has an isolated network namespace, so configs can share tunnel addresses.': 'Каждый туннель изолирован в своём сетевом пространстве, поэтому адреса туннелей могут совпадать.',
     'Interface': 'Интерфейс', 'Connection': 'Подключение', 'Handshake': 'Обмен ключами', 'No upstream tunnels configured.': 'Выходные туннели ещё не настроены.',
     'New destination policy': 'Новое правило маршрутизации', 'Lower priority numbers are evaluated first.': 'Правила с меньшим числом приоритета проверяются первыми.',
+    'Specify at least one domain, IPv4 network, or GeoIP country': 'Укажите хотя бы один домен, IPv4-сеть или страну GeoIP',
+    'Invalid GeoIP country': 'Неверная страна GeoIP',
+    'IPv4 GeoIP rules, route preview, and database updates without a VPN restart.': 'Правила GeoIP для IPv4, проверка маршрута и обновление базы без перезапуска VPN.',
     'Priority': 'Приоритет', 'Domains': 'Домены', 'IPv4 networks': 'IPv4-сети', 'Create policy': 'Создать правило',
     'Website rules apply on a new DNS lookup. If a site still uses its old route after a rule change, reconnect the VPN on your device.': 'Правила для сайтов применяются при новом DNS-запросе. Если после изменения правила сайт всё ещё открывается по старому маршруту, переподключите VPN на устройстве.',
     'Active: {active} of {total}': 'Активно {active} из {total}', 'Routing policies': 'Правила маршрутизации', 'Domain results are added with DNS TTL-based expiration.': 'Полученные IP-адреса доменов действуют в течение DNS TTL.',
@@ -482,13 +485,20 @@ function showLogin() {
   elements.password.focus();
 }
 
+const panelPageStorageKey = 'awg-chain-easy.active-page';
+function restoredPanelPage() {
+  let saved;
+  try { saved = sessionStorage.getItem(panelPageStorageKey); } catch (_) { /* Storage may be unavailable. */ }
+  return [...document.querySelectorAll('.nav-button')].some(item => item.dataset.page === saved) ? saved : 'status';
+}
+
 function showApp() {
   mobileNavToggle.hidden = false;
   elements['login-view'].hidden = true;
   elements['app-view'].hidden = false;
   elements['logout-button'].hidden = false;
   elements['primary-nav'].hidden = false;
-  showPage('status');
+  showPage(restoredPanelPage());
   refresh();
   clearInterval(refreshTimer);
   refreshTimer = setInterval(refresh, 5000);
@@ -1042,7 +1052,8 @@ function renderPolicies(policies, upstreams) {
     const matches = document.createElement('span');
     matches.className = 'secondary-value';
     matches.textContent = t('Domains: {domains}, networks: {networks}', { domains: policy.domains.length, networks: policy.networks.length });
-    matches.title = [...policy.domains, ...policy.networks].join('\n');
+    if (policy.countries?.length) matches.textContent += ' · GeoIP: ' + policy.countries.join(', ');
+    matches.title = [...policy.domains, ...policy.networks, ...(policy.countries || [])].join('\n');
     const actions = document.createElement('div');
     actions.className = 'row-actions';
     actions.append(button('Edit', 'secondary', () => openPolicyEditor(policy, upstreams)));
@@ -1430,12 +1441,14 @@ const upstreamRefreshError = document.querySelector('#upstream-refresh-error');
 
 async function refresh() {
   try {
-    const [status, clients, routing, guiSettings] = await Promise.all([
+    const [status, clients, routing, guiSettings, geoStatus] = await Promise.all([
       request('/api/wireguard/status'),
       request('/api/wireguard/client'),
       request('/api/routing'),
       request('/api/settings'),
+      request('/api/settings/geoip').catch(() => null),
     ]);
+    if (geoStatus) geoData = geoStatus;
     lastData = { status, clients, routing, guiSettings, refreshedAt: Date.now() };
     renderData(lastData);
     upstreamRefreshError.hidden = true;
@@ -1582,12 +1595,17 @@ function renderOverview(clients, routing, refreshedAt) {
     String(clients.filter(client => (client.protocol || 'AWG3') === protocol).length)
   ]));
 
+  renderOverviewRules(routing);
+  renderOverviewDns();
+}
+
+function renderOverviewRules(routing) {
   const policiesEnabled = routing.policiesEnabled !== false;
   overviewFacts('overview-rules-facts', [
     ['Rules', stateBadge(policiesEnabled ? 'Enabled' : 'Disabled', policiesEnabled ? 'running' : 'disabled')],
-    ['Active', `${policiesEnabled ? routing.policies.filter(policy => policy.enabled).length : 0} / ${routing.policies.length}`]
+    ['Active', `${policiesEnabled ? routing.policies.filter(policy => policy.enabled).length : 0} / ${routing.policies.length}`],
+    [overviewGeoLabel(routing), overviewGeoStatus(routing)]
   ]);
-  renderOverviewDns();
 }
 
 function renderOverviewDns() {
@@ -1710,6 +1728,7 @@ window.addEventListener('awg-language-change', () => {
 });
 
 function showPage(page) {
+  try { sessionStorage.setItem(panelPageStorageKey, page); } catch (_) { /* Storage may be unavailable. */ }
   closeMobileNavigation(true);
   document.getElementById('status-page').hidden = page !== 'status';
   elements['clients-page'].hidden = page !== 'clients';
@@ -1748,10 +1767,48 @@ function listValues(value) {
   return [...new Set(value.split(/[\n,]/).map((item) => item.trim()).filter(Boolean))];
 }
 
+const policyGeo = new Set();
+const geoSearch = document.getElementById('policy-geo-search');
+const geoOptions = document.getElementById('policy-geo-options');
+const geoSelected = document.getElementById('policy-geo-selected');
+function renderPolicyGeo() {
+  const localNames = new Intl.DisplayNames([I18N.locale], { type: 'region' });
+  const countryLabel = code => localNames.of(code) + ' (' + code + ')';
+  const query = geoSearch.value.trim().toLowerCase();
+  geoSearch.placeholder = I18N.language === 'ru' ? 'Поиск стран' : 'Search countries';
+  geoOptions.replaceChildren(...'AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BV BW BY BZ CA CC CD CF CG CH CI CK CL CM CN CO CR CU CV CW CX CY CZ DE DJ DK DM DO DZ EC EE EG EH ER ES ET FI FJ FK FM FO FR GA GB GD GE GF GG GH GI GL GM GN GP GQ GR GS GT GU GW GY HK HM HN HR HT HU ID IE IL IM IN IO IQ IR IS IT JE JM JO JP KE KG KH KI KM KN KP KR KW KY KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MF MG MH MK ML MM MN MO MP MQ MR MS MT MU MV MW MX MY MZ NA NC NE NF NG NI NL NO NP NR NU NZ OM PA PE PF PG PH PK PL PM PN PR PS PT PW PY QA RE RO RS RU RW SA SB SC SD SE SG SH SI SJ SK SL SM SN SO SR SS ST SV SX SY SZ TC TD TF TG TH TJ TK TL TM TN TO TR TT TV TW TZ UA UG UM US UY UZ VA VC VE VG VI VN VU WF WS YE YT ZA ZM ZW'.split(' ').filter(code =>
+    !policyGeo.has(code) && countryLabel(code).toLowerCase().includes(query))
+    .sort((a, b) => countryLabel(a).localeCompare(countryLabel(b), I18N.locale))
+    .map(code => new Option(countryLabel(code), code)));
+  geoOptions.selectedIndex = -1;
+  geoSelected.replaceChildren(...[...policyGeo].map(code => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'button secondary';
+    button.textContent = countryLabel(code) + ' ×';
+    button.onclick = () => { policyGeo.delete(code); renderPolicyGeo(); geoSearch.focus(); };
+    return button;
+  }));
+}
+geoSearch.addEventListener('input', renderPolicyGeo);
+geoSearch.addEventListener('keydown', event => {
+  if (event.key === 'Enter') { event.preventDefault(); geoOptions.focus(); }
+});
+geoOptions.addEventListener('change', () => {
+  if (!geoOptions.value) return;
+  policyGeo.add(geoOptions.value);
+  geoSearch.value = '';
+  renderPolicyGeo();
+  geoSearch.focus();
+});
+window.addEventListener('awg-language-change', renderPolicyGeo);
+
 function resetPolicyEditor() {
   editingPolicyId = null;
   for (const control of elements['policy-form'].querySelectorAll('input, select, textarea, button')) control.disabled = false;
   elements['policy-form'].reset();
+  policyGeo.clear();
+  renderPolicyGeo();
   elements['policy-priority'].value = '100';
   text(elements['policy-create-title'], 'New destination policy');
   text(elements['policy-submit-button'], 'Create policy');
@@ -1768,6 +1825,8 @@ function openPolicyEditor(policy = null, upstreams = [], field = 'name') {
     elements['policy-priority'].value = String(policy.priority);
     elements['policy-domains'].value = policy.domains.join('\n');
     elements['policy-networks'].value = policy.networks.join('\n');
+    for (const code of policy.countries || []) policyGeo.add(code);
+    renderPolicyGeo();
     updateRouteSelect(elements['policy-route'], upstreams, routeValue(policy.route));
   }
   elements['policy-create-panel'].showModal();
@@ -2342,6 +2401,7 @@ elements['policy-form'].addEventListener('submit', async (event) => {
         route: routeFromValue(elements['policy-route'].value),
         domains: listValues(elements['policy-domains'].value),
         networks: listValues(elements['policy-networks'].value),
+        countries: [...policyGeo],
       }),
     });
     elements['policy-create-panel'].close();
@@ -2775,3 +2835,275 @@ document.querySelector('#about-awg-check').addEventListener('click', async (even
     text(result, 'Unable to check AmneziaWG updates');
   } finally { button.disabled = false; }
 });
+
+const geoEl = name => document.getElementById('geoip-' + name);
+const geoText = (ru, en) => I18N.language === 'ru' ? ru : en;
+let geoData, geoBusy = false, geoScheduleDirty = false;
+let geoManualAction = null;
+let geoStatusInFlight = false, geoPollErrorShown = false;
+const geoSnackStack = document.createElement('div');
+geoSnackStack.className = 'geoip-snackbar-stack';
+document.body.append(geoSnackStack);
+function geoCurrentMessage(scope) {
+  if (scope === 'ru') return geoText('База России (RU) уже актуальна','Russia (RU) database is already up to date');
+  if (scope === 'all') return geoText('База всех стран уже актуальна','All-country database is already up to date');
+  return geoText('База уже актуальна','Database is already up to date');
+}
+function showGeoSnack(message) {
+  const snack = document.createElement('div');
+  snack.className = 'geoip-snackbar';
+  const text = document.createElement('span');
+  text.setAttribute('role','status');
+  const close = document.createElement('button');
+  close.type = 'button';
+  close.className = 'button secondary compact';
+  close.textContent = '×';
+  close.setAttribute('aria-label', geoText('Закрыть сообщение','Dismiss notification'));
+  const timer = setTimeout(() => snack.remove(), 10000);
+  close.addEventListener('click', () => { clearTimeout(timer); snack.remove(); });
+  snack.append(text, close);
+  geoSnackStack.append(snack);
+  text.textContent = message;
+}
+function geoFreshness(scope) {
+  const local = Date.parse(geoData?.installed?.[scope]);
+  const source = Date.parse(geoData?.source?.[scope]?.date);
+  if (!Number.isFinite(local) || !Number.isFinite(source)) return null;
+  return source > local ? 'update' : 'current';
+}
+function geoFreshnessBadge(value) {
+  return value === 'update' ? stateBadge(geoText('Есть обновление','Update available'), 'warning')
+    : stateBadge(geoText('Актуальна','Up to date'), 'running');
+}
+function overviewGeoCodes(routing) {
+  return routing.policiesEnabled === false ? [] : [...new Set(routing.policies
+    .filter(policy => policy.enabled).flatMap(policy => policy.countries || []))].sort();
+}
+function overviewGeoLabel(routing) {
+  const codes = overviewGeoCodes(routing);
+  return 'GeoIP' + (codes.length ? ' · ' + codes.map(code =>
+    code === 'RU' ? geoText('Россия (RU)','Russia (RU)') : code).join(', ') : '');
+}
+function overviewGeoStatus(routing) {
+  const codes = overviewGeoCodes(routing);
+  if (!codes.length) return stateBadge(geoText('Не используется','Not used'), 'disabled');
+  const results = [...new Set(codes.map(code => code === 'RU' ? 'ru' : 'all'))].map(geoFreshness);
+  return geoData?.applyResult === 'error'
+    ? stateBadge(geoText('База не применена','Database not applied'), 'warning')
+    : results.includes('update') ? geoFreshnessBadge('update')
+    : results.every(value => value === 'current') ? geoFreshnessBadge('current')
+    : stateBadge(geoText('Нет данных','No data'), 'disabled');
+}
+
+function geoLabels() {
+  const values = {
+    'settings-note': ['IPv4-база стран для правил маршрутизации.', 'IPv4 country database for routing policies.'],
+    'auto-label': ['Автообновление', 'Automatic updates'], 'scope-label': ['Что скачивать', 'Download'],
+    'day-label': ['День недели', 'Day of week'], 'time-label': ['Время (МСК)', 'Time (Moscow)'],
+    save: ['Применить', 'Apply'], 'col-scope': ['Набор', 'Set'], 'col-installed': ['Установлена', 'Installed'],
+    'col-source': ['У IPdeny', 'At IPdeny'], 'col-action': ['Действие', 'Action'],
+  };
+  Object.entries(values).forEach(([id, pair]) => { geoEl(id).textContent = geoText(...pair); });
+  const selected = id => geoEl(id).value;
+  const scope = selected('scope'), day = selected('day');
+  geoEl('scope').replaceChildren(new Option(geoText('Только Россия (RU)', 'Russia only (RU)'), 'ru'),
+    new Option(geoText('Все страны', 'All countries'), 'all'));
+  const monday = Date.UTC(2026, 0, 5);
+  const fmt = new Intl.DateTimeFormat(I18N.locale, { weekday:'long', timeZone:'UTC' });
+  geoEl('day').replaceChildren(...Array.from({length:7}, (_, i) => new Option(fmt.format(monday+i*86400000),i)));
+  if (scope) geoEl('scope').value = scope;
+  if (day) geoEl('day').value = day;
+}
+function renderGeo() {
+  const data = geoData || {};
+  const date = value => value ? new Date(value).toLocaleString(I18N.locale,
+    {dateStyle:'short',timeStyle:'short',timeZone:'Europe/Moscow'}) + ' ' + geoText('МСК','MSK') : '—';
+  const busy = geoBusy || data.result === 'pending';
+  geoEl('refresh').textContent = busy ? geoText('Выполняется…','Working…') : geoText('Проверить обновления','Check for updates');
+  geoEl('refresh').disabled = busy;
+  const notices = {
+    check_error: geoText('Не удалось проверить один или оба файла.','Could not check one or both files.'),
+    error: geoText('Не удалось обновить базу. Действующие диапазоны сохранены.','Update failed. Active ranges were retained.'),
+    apply_error: geoText('База скачана, но не применена.','Database downloaded but not applied.'),
+  };
+  const checkedAt = data.checkedAt || (data.result === 'checked' ? data.attempt : null);
+  geoEl('status').textContent = checkedAt ? geoText('Проверено ', 'Checked ') + date(checkedAt)
+    : geoText('Успешных проверок ещё не было', 'No successful checks yet');
+  if (notices[data.result]) {
+    const notice = document.createElement('div');
+    notice.className = ['error','check_error','apply_error'].includes(data.result) ? 'geoip-warning' : 'secondary-value';
+    notice.textContent = notices[data.result];
+    geoEl('status').append(notice);
+  }
+  geoEl('sources').replaceChildren(...['ru','all'].map(scope => {
+    const info = data.source?.[scope];
+    const row = document.createElement('tr');
+    const title = document.createElement('th'); title.scope = 'row';
+    title.textContent = scope === 'ru' ? geoText('Россия (RU)','Russia (RU)') : geoText('Все страны','All countries');
+    if (scope === 'all' && Number.isInteger(data.zones)) {
+      const count = document.createElement('span');
+      count.className = 'secondary-value';
+      const form = new Intl.PluralRules(I18N.locale).select(data.zones);
+      count.textContent = ' · ' + data.zones + ' ' + geoText(({one:'зона',few:'зоны'})[form] || 'зон', data.zones === 1 ? 'zone' : 'zones');
+      title.append(count);
+    }
+    row.append(title);
+    const installed = row.insertCell();
+    installed.textContent = date(data.installed?.[scope]);
+    const freshness = geoFreshness(scope);
+    if (freshness) {
+      installed.classList.add('geoip-installed');
+      installed.append(' ', geoData?.applyResult === 'error' && freshness === 'current'
+        ? stateBadge(geoText('Не применена','Not applied'), 'warning') : geoFreshnessBadge(freshness));
+    }
+    const size = Number.isFinite(info?.size) ? Math.round(info.size / 1024) + ' ' + geoText('КиБ','KiB') : '';
+    row.insertCell().textContent = info?.error ? geoText('Проверка не удалась','Check failed')
+      : [info?.date && date(info.date), size].filter(Boolean).join(' · ') || '—';
+    const button = document.createElement('button'); button.type = 'button'; button.className = 'button secondary compact';
+    button.dataset.geoAction = scope;
+    button.textContent = scope === 'ru' ? geoText('Обновить RU','Update RU') : geoText('Обновить все','Update all');
+    button.disabled = busy;
+    row.insertCell().append(button); return row;
+  }));
+  geoEl('retry').replaceChildren();
+  if (data.applyResult === 'error' && !busy) {
+    const button = document.createElement('button'); button.type = 'button'; button.className = 'button secondary compact';
+    button.dataset.geoAction = 'apply'; button.textContent = geoText('Повторить применение','Retry applying');
+    geoEl('retry').append(button);
+  }
+  const schedule = data.schedule;
+  geoEl('summary').textContent = !schedule ? '' : !schedule.enabled
+    ? geoText('Автообновление выключено','Automatic updates off')
+    : geoText('Автообновление: ','Automatic updates: ') + (schedule.scope === 'ru'
+      ? geoText('только Россия','Russia only') : geoText('все страны','all countries')) + ' · '
+      + new Intl.DateTimeFormat(I18N.locale,{weekday:'short',timeZone:'UTC'}).format(Date.UTC(2026,0,5 + schedule.day))
+      + ', ' + schedule.time + ' ' + geoText('МСК','MSK');
+  geoEl('edit').disabled = !schedule;
+  geoEl('edit').textContent = geoEl('schedule').hidden ? geoText('Настроить','Configure') : geoText('Свернуть','Collapse');
+  if (data.schedule && !geoScheduleDirty) {
+    const {enabled,scope,day,time} = data.schedule;
+    geoEl('auto').checked = enabled; geoEl('scope').value = scope; geoEl('day').value = day; geoEl('time').value = time;
+  }
+  geoEl('auto-fields').disabled = !geoEl('auto').checked;
+}
+async function showGeoStatus() {
+  if (geoStatusInFlight || geoBusy) return;
+  geoStatusInFlight = true;
+  try {
+    geoData = await request('/api/settings/geoip', {cache:'no-store', signal:AbortSignal.timeout(8000)});
+    geoPollErrorShown = false;
+    renderGeo();
+    if (lastData) renderOverviewRules(lastData.routing);
+    if (geoManualAction && !geoBusy && geoData.result !== 'pending') {
+      const action = geoManualAction;
+      geoManualAction = null;
+      const messages = {
+        unchanged: geoCurrentMessage(action),
+        unverified: geoText('Не удалось проверить актуальность базы','Could not verify database freshness'),
+        apply_error: geoText('База скачана, но не применена','Database downloaded but not applied'),
+        error: geoText('Не удалось обновить базу','Could not update the database'),
+        check_error: geoText('Не удалось проверить один или оба файла','Could not check one or both files'),
+        checked: geoText('Проверка завершена','Check completed'),
+        ok: action === 'apply' ? geoText('База применена','Database applied') : geoText('База обновлена','Database updated'),
+      };
+      if (messages[geoData.result]) showGeoSnack(messages[geoData.result]);
+    }
+  }
+  catch (error) {
+    if (geoManualAction && !geoPollErrorShown) {
+      geoPollErrorShown = true;
+      showGeoSnack(geoText('Не удалось получить результат. Повторяем проверку статуса.',
+        'Could not get the result. Retrying status check.'));
+    } else if (!geoManualAction) geoEl('status').textContent = error.message;
+  } finally { geoStatusInFlight = false; }
+}
+geoEl('settings').addEventListener('click', async event => {
+  const action = event.target.closest('button[data-geo-action]')?.dataset.geoAction;
+  if (!action || geoBusy || geoData?.result === 'pending') return;
+  if (['ru','all'].includes(action) && geoFreshness(action) === 'current' && geoData?.applyResult !== 'error') {
+    showGeoSnack(geoCurrentMessage(action));
+    return;
+  }
+  geoBusy = true; renderGeo();
+  try {
+    await request('/api/settings/geoip', {method:'POST',body:JSON.stringify({action}),signal:AbortSignal.timeout(8000)});
+    geoManualAction = action;
+    geoData = {...geoData,result:'pending'};
+  } catch (error) { geoBusy = false; renderGeo(); showGeoSnack(error.message); return; }
+  geoBusy = false; renderGeo(); await showGeoStatus();
+});
+function toggleGeoSchedule(open) {
+  geoEl('schedule').hidden = !open;
+  geoEl('edit').setAttribute('aria-expanded', String(open));
+  renderGeo();
+}
+geoEl('edit').addEventListener('click', () => toggleGeoSchedule(geoEl('schedule').hidden));
+geoEl('schedule').addEventListener('input', () => {
+  geoScheduleDirty = true; geoEl('auto-fields').disabled = !geoEl('auto').checked;
+});
+geoEl('schedule').addEventListener('submit', async event => {
+  event.preventDefault();
+  const button = geoEl('save'); button.disabled = true;
+  try {
+    const schedule = {enabled:geoEl('auto').checked,scope:geoEl('scope').value,
+      day:Number(geoEl('day').value),time:geoEl('time').value};
+    const saved = await request('/api/settings/geoip', {method:'PUT',body:JSON.stringify(schedule)});
+    geoData = {...geoData,schedule:saved.schedule};
+    geoScheduleDirty = false;
+    toggleGeoSchedule(false);
+    geoEl('schedule-message').textContent = geoText('Расписание сохранено.','Schedule saved.');
+    await showGeoStatus();
+  } catch (error) { geoEl('schedule-message').textContent = error.message; }
+  finally { button.disabled = false; }
+});
+geoLabels(); renderGeo();
+new IntersectionObserver(entries => {
+  if (entries.some(entry => entry.isIntersecting)) showGeoStatus();
+}).observe(geoEl('settings'));
+setInterval(() => {
+  if (geoManualAction || (geoData?.result === 'pending' && geoEl('settings').getClientRects().length)) showGeoStatus();
+}, 3000);
+window.addEventListener('awg-language-change', () => { geoLabels(); renderGeo(); });
+
+const previewEl = suffix => document.getElementById('route-preview-' + suffix);
+const previewLabels = { open: ['Проверить маршрут','Check route'], title: ['Проверка маршрута','Route preview'],
+  'host-label': ['Домен или IP','Domain or IP'], 'client-label': ['Профиль клиента','Client profile'],
+  close: ['Закрыть','Close'], submit: ['Проверить','Check'],
+  note: ['Расчёт для нового соединения. Фактический выход можно посмотреть в диагностике.', 'Estimate for a new connection. Use diagnostics to see actual egress.'] };
+const previewText = (ru,en) => I18N.language === 'ru' ? ru : en;
+function setPreviewLabels() {
+  for (const [key,label] of Object.entries(previewLabels)) previewEl(key).textContent = previewText(...label);
+}
+setPreviewLabels();
+window.addEventListener('awg-language-change',setPreviewLabels);
+previewEl('open').onclick = () => {
+  previewEl('client').replaceChildren(...(lastData?.clients || []).map(c => new Option(c.name,c.id)));
+  previewEl('result').replaceChildren();
+  previewEl('dialog').showModal();
+  previewEl('host').focus();
+};
+previewEl('close').onclick = () => previewEl('dialog').close();
+previewEl('form').onsubmit = async event => {
+  event.preventDefault();
+  const result = previewEl('result');
+  previewEl('submit').disabled = true;
+  try {
+    const data = await request('/api/routing/preview', {method:'POST',body:JSON.stringify({host:previewEl('host').value,clientId:previewEl('client').value})});
+    if (!data.rows.length) { result.textContent = previewText('DNS не вернул IPv4-адресов','DNS returned no IPv4 addresses'); return; }
+    const table = document.createElement('table');
+    const header = table.createTHead().insertRow();
+    for (const label of ['IPv4',previewText('Правило или причина','Rule or reason'),previewText('Ожидаемый выход','Expected egress')]) {
+      const th=document.createElement('th'); th.textContent=label; header.append(th);
+    }
+    const body = table.createTBody();
+    for (const row of data.rows) {
+      const tr = body.insertRow();
+      const reason = { 'Profile disabled':'Профиль выключен','Direct profile':'Прямой маршрут профиля','Pinned tunnel unavailable':'Туннель профиля недоступен','System destination':'Системный адрес','Routing policies disabled':'Правила выключены','Profile bypasses policies':'Профиль игнорирует правила','Pinned tunnel':'Туннель профиля','Default route':'Маршрут по умолчанию','Tunnel unavailable':'Туннель недоступен' };
+      const why = row.reason ? previewText(reason[row.reason] || row.reason,row.reason) : '';
+      const rule = row.policy ? row.policy + ' · ' + row.priority + ' · ' + row.matches.map(m => previewText(({Domain:'Домен','IPv4 network':'IPv4-сеть'})[m] || m,m)).join(', ') : '';
+      for (const value of [row.address,[rule,why].filter(Boolean).join(' · '),routeLabel(row.route,lastData?.routing?.upstreams || [])]) tr.insertCell().textContent=value;
+    }
+    result.replaceChildren(table);
+  } catch (error) { result.textContent = previewText(({'Enter a domain or IPv4 address':'Введите домен или IPv4-адрес','This profile resolves DNS inside its tunnel. Enter an IPv4 address instead.':'Профиль использует DNS внутри туннеля. Для проверки введите IPv4-адрес.'})[error.message] || error.message,error.message); }
+  finally { previewEl('submit').disabled = false; }
+};

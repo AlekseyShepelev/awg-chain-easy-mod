@@ -1,0 +1,42 @@
+#!/usr/bin/python3
+import os
+import ipaddress
+import json
+import pathlib
+import re
+import subprocess
+import sys
+from datetime import datetime, timezone
+
+directory = pathlib.Path(os.environ['AWG_GEOIP_DIR'])
+status_file = directory / 'status.json'
+nft = ['docker', 'exec', '-i', os.environ.get('AWG_GEOIP_CONTAINER', 'awg-chain-easy'), 'nft']
+status = json.loads(status_file.read_text())
+try:
+    output = subprocess.check_output(nft + ['-j', 'list', 'sets', 'inet'], text=True, timeout=30)
+    names = sorted({entry['set']['name'] for entry in json.loads(output)['nftables']
+                    if 'set' in entry and entry['set']['table'] == 'awg_chain_easy'
+                    and re.fullmatch(r'geo_[A-Z]{2}', entry['set']['name'])})
+    commands = []
+    for name in names:
+        zone = directory / (name[4:].lower() + '.zone')
+        ranges = [ipaddress.IPv4Network(line) for line in zone.read_text().split()]
+        if not ranges or any(net.prefixlen == 0 for net in ranges):
+            raise ValueError(f'Invalid zone: {zone.name}')
+        target = 'inet awg_chain_easy ' + name
+        commands.extend(['flush set ' + target, 'add element ' + target + ' { ' + ', '.join(map(str, ranges)) + ' }'])
+    if commands:
+        subprocess.run(nft + (['-c'] if '--check' in sys.argv else []) + ['-f', '-'],
+                       input='\n'.join(commands) + '\n', text=True, check=True, timeout=45)
+    status['applyResult'] = 'ok'
+    status['appliedVersion'] = status.get('localVersion')
+    status['appliedAt'] = datetime.now(timezone.utc).isoformat()
+    print('GeoIP sets:', ', '.join(names) or 'none')
+except (OSError, ValueError, subprocess.SubprocessError):
+    status['applyResult'] = 'error'
+    raise
+finally:
+    if '--check' not in sys.argv:
+        temp = status_file.with_suffix('.apply.tmp')
+        temp.write_text(json.dumps(status))
+        temp.replace(status_file)

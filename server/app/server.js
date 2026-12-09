@@ -719,6 +719,44 @@ async function api(request, response, url) {
     });
     return send(response, 200, guiSettings.value);
   }
+  if (url.pathname === '/api/settings/geoip') {
+    const dir = '/etc/wireguard/geoip';
+    const defaultSchedule = { enabled: true, scope: 'all', day: 6, time: '04:45' };
+    const promises = require('node:fs/promises');
+    const read = (file, fallback) => promises.readFile(dir + '/' + file, 'utf8').then(JSON.parse).catch(() => fallback);
+    const invalid = (message, status = 400) => Object.assign(new Error(message), { status });
+    const write = async (file, body, exclusive = false) => {
+      const temp = dir + '/.request-' + crypto.randomUUID();
+      try {
+        await promises.writeFile(temp, JSON.stringify(body), { mode: 0o600, flag: 'wx' });
+        if (exclusive) await promises.link(temp, dir + '/' + file);
+        else await promises.rename(temp, dir + '/' + file);
+      } finally { await promises.unlink(temp).catch(() => {}); }
+    };
+    if (request.method === 'GET') {
+      const files = await promises.readdir(dir).catch(() => []);
+      const status = await read('status.json', {});
+      return send(response, 200, { ...status, zones: files.filter(file => /^[a-z]{2}[.]zone$/.test(file)).length,
+        result: files.includes('update.request') ? 'pending' : status.result,
+        schedule: await read('schedule.json', defaultSchedule) });
+    }
+    if (request.method === 'PUT') {
+      const { enabled, scope, day, time } = await readJson(request, 1024);
+      if (typeof enabled !== 'boolean' || !['ru','all'].includes(scope) || !Number.isInteger(day)
+          || day < 0 || day > 6 || !/^(?:[01][0-9]|2[0-3]):[0-5][0-9]$/.test(time))
+        throw invalid('Invalid GeoIP schedule');
+      const schedule = { enabled, scope, day, time };
+      await write('schedule.json', schedule);
+      return send(response, 200, { schedule });
+    }
+    if (request.method === 'POST') {
+      const { action } = await readJson(request, 1024);
+      if (!['check','ru','all','apply'].includes(action)) throw invalid('Invalid GeoIP action');
+      try { await write('update.request', { action }, true); }
+      catch (error) { if (error.code === 'EEXIST') throw invalid('GeoIP operation already running', 409); throw error; }
+      return send(response, 202, { result: 'pending' });
+    }
+  }
   if (url.pathname === '/api/settings/adguard/check' && request.method === 'POST') {
     const query = Buffer.from('123401000001000000000000076578616d706c6503636f6d0000010001', 'hex');
     let available = false;
@@ -793,6 +831,24 @@ async function api(request, response, url) {
   }
 
   if (url.pathname === '/api/routing' && request.method === 'GET') return send(response, 200, routing.snapshot());
+  if (url.pathname === '/api/routing/preview' && request.method === 'POST') {
+    const input = await readJson(request, 4096);
+    const client = clientById(input.clientId);
+    const raw = String(input.host || '').trim().toLowerCase().replace(/[.]$/, '');
+    const host = /[\s:/@?#%\\]/.test(raw) ? '' : require('node:url').domainToASCII(raw);
+    const ip = require('node:net').isIP(host);
+    const bad = message => Object.assign(new Error(message), { status: 400 });
+    if (ip === 4) return send(response, 200, { rows: routing.previewRoute(client, [host]) });
+    if (!host || host.length > 253 || !host.split('.').every(label => /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(label)))
+      throw bad('Enter a domain or IPv4 address');
+    if (client.egress === 'upstream' && !client.useRoutingPolicies && !usesAdGuard(client))
+      throw bad('This profile resolves DNS inside its tunnel. Enter an IPv4 address instead.');
+    const labels = host.split('.').map(label => Buffer.concat([Buffer.from([label.length]), Buffer.from(label)]));
+    const query = Buffer.concat([Buffer.from('123401000001000000000000','hex'), ...labels, Buffer.from([0,0,1,0,1])]);
+    const responsePacket = await dnsProxy.resolve(query, client.address, 'tcp', false);
+    const result = require('./dns-proxy').inspectDns(query,responsePacket);
+    return send(response, 200, { rows: routing.previewRoute(client, [...new Set(result.addresses)],host), rcode: responsePacket[3] & 15 });
+  }
   if (url.pathname === '/api/routing/upstreams' && request.method === 'POST') {
     const upstream = await routing.addUpstream(await readJson(request));
     return send(response, 201, { id: upstream.id });

@@ -259,7 +259,7 @@ class DnsPolicyProxy {
     });
   }
 
-  async resolve(query, client = 'local', transport = 'udp') {
+  async resolve(query, client = 'local', transport = 'udp', learnRoutes = true) {
     inspectQuery(query);
     const count = this.clients.get(client) || 0;
     if (this.stopping || this.pending >= this.limits.pending || count >= this.limits.perClient) {
@@ -284,7 +284,7 @@ class DnsPolicyProxy {
       }
       if (!response) throw lastError || new Error('DNS upstream unavailable');
       const result = inspectDns(query, response);
-      if (!this.stopping && result.addresses.length) {
+      if (learnRoutes && !this.stopping && result.addresses.length) {
         const policy = this.routing.matchingDomainPolicy(result.domain);
         if (policy) await this.routing.addDnsAddresses(policy, result.addresses, result.ttl);
         this.onAnswer?.(client, result);

@@ -1,0 +1,20 @@
+#!/usr/bin/python3
+import os
+import json,re,subprocess
+from pathlib import Path
+p=Path(os.environ['AWG_GEOIP_DIR']) / 'schedule.json'
+s=json.loads(p.read_text())
+assert type(s['enabled']) is bool and type(s['day']) is int and 0<=s['day']<=6
+assert s['scope'] in ('ru','all') and re.fullmatch(r'(?:[01][0-9]|2[0-3]):[0-5][0-9]', s['time'])
+timer='awg-geoip-refresh.timer'
+d=Path('/etc/systemd/system')/(timer+'.d')
+d.mkdir(exist_ok=True)
+day=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'][s['day']]
+target=d/'schedule.conf'
+target.write_text('[Timer]\nOnCalendar=\nOnCalendar='+day+' *-*-* '+s['time']+':00 Europe/Moscow\n')
+subprocess.run(['systemctl','daemon-reload'],check=True)
+if s['enabled']:
+ subprocess.run(['systemctl','enable',timer],check=True)
+ subprocess.run(['systemctl','restart',timer],check=True)
+else:
+ subprocess.run(['systemctl','disable','--now',timer],check=True)
